@@ -12,7 +12,6 @@ const KINDS = [
 const PRICE = 40, PAYOUT = 30, KEEP = PRICE - PAYOUT;
 const BLOCKS = { morning: [[9, 0], [10, 30]], midday: [[12, 30]], evening: [[17, 30], [19, 0]] };
 const BLOCK_LABEL = { morning: "Mornings", midday: "Lunchtime", evening: "Evenings" };
-const BRANDS = [["green", "Green", "#0a7d50"], ["blue", "Blue", "#1a5fd6"], ["orange", "Orange", "#d9480f"]];
 const KEY = "tradio-site-v1";
 
 const blankB = () => ({ step: 1, trade: "", kind: "", what: "", pro: "", slot: "", last: "" });
@@ -751,19 +750,11 @@ function proAccount(body, out) {
   }
 }
 
-/* ---------- brand colors ---------- */
-function drawBrand() {
-  if (!BRANDS.some((b) => b[0] === U.brand)) U.brand = "green";
-  document.documentElement.setAttribute("data-brand", U.brand);
-  const c = $("brand-chips"); c.textContent = "";
-  BRANDS.forEach((b) => c.append(el("button", { type: "button", class: "chip", "aria-pressed": String(U.brand === b[0]), on: { click: () => { U.brand = b[0]; drawBrand(); save(); } } }, [el("span", { class: "swatch", style: "background:" + b[2] }), document.createTextNode(b[1])])));
-}
-
 /* ---------- boot ---------- */
 (function start() {
   const saved = load();
   if (saved && saved.v === 1) U = Object.assign(freshU(), saved);
-  fillProForm(); drawBrand(); draw();
+  fillProForm(); draw();
   const q = new URLSearchParams(location.search);
   const clean = () => { try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) { /* keep the address as it is */ } };
   if (q.get("reset")) {
