@@ -122,6 +122,79 @@ async function pay(action, extra) {
   if (!r.ok) throw new Error((j && j.message) || "The payments server had a problem. Try again.");
   return j;
 }
+async function files(action, extra) {
+  let r;
+  try {
+    r = await fetch(FUNCS + "files", { method: "POST", headers: { apikey: PUB, Authorization: "Bearer " + PUB, "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ action, token: U.token }, extra || {})) });
+  } catch (e) { throw new Error("Can't reach Tradio right now. Try again."); }
+  const j = await r.json().catch(() => null);
+  if (!r.ok) throw new Error((j && j.message) || "Something went wrong with the file. Try again.");
+  return j;
+}
+function readAsDataURL(blob) {
+  return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.onerror = () => rej(new Error("That file could not be read.")); fr.readAsDataURL(blob); });
+}
+/* Photos are shrunk in the browser first, so a phone picture uploads quickly. */
+async function prepFile(file) {
+  if (file.type === "application/pdf") {
+    if (file.size > 5.5e6) throw new Error("That PDF is too large. The limit is 5 MB.");
+    return { name: file.name, type: file.type, data: (await readAsDataURL(file)).split(",")[1] };
+  }
+  if (!/^image\//.test(file.type)) throw new Error("Use a photo or a PDF.");
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("That photo could not be opened. Try a JPG or PNG.")); i.src = url; });
+    const k = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return { name: file.name.replace(/\.[^.]+$/, "") + ".jpg", type: "image/jpeg", data: c.toDataURL("image/jpeg", 0.82).split(",")[1] };
+  } finally { URL.revokeObjectURL(url); }
+}
+/* The quote a homeowner attached to a booking: view it, and (for the homeowner, before the call) add or replace it. */
+function fileBlock(r, canAdd, who) {
+  const box = el("div", { class: "callout file" }), msg = el("p", { class: "msg", role: "status", style: "min-height:0" });
+  if (r.file) {
+    const slot = el("div", { class: "row" });
+    slot.append(btn("View the quote", async () => {
+      msg.textContent = "Opening\u2026";
+      try { const j = await files("link", { booking_id: r.id }); msg.textContent = ""; slot.textContent = ""; slot.append(el("a", { class: "btn small", href: j.url, target: "_blank", rel: "noopener", text: "Open " + (j.name || "the quote") })); }
+      catch (e) { msg.textContent = e.message; }
+    }, "btn alt small"));
+    box.append(el("p", { text: (who === "pro" ? "The homeowner attached their quote: " : "Quote attached: ") + r.file }), slot);
+  } else if (!canAdd) return null;
+  if (canAdd) {
+    const inp = el("input", { id: "file-" + r.id, type: "file", accept: "image/*,application/pdf" });
+    const lab = el("label", { for: "file-" + r.id, text: r.file ? "Replace it with another photo or PDF" : "Add a photo or PDF of your quote, so your tradesperson can read it before the call" });
+    lab.append(inp);
+    inp.addEventListener("change", async () => {
+      const f = inp.files && inp.files[0];
+      if (!f || pending) return;
+      pending = true; msg.textContent = "Uploading\u2026";
+      try { const p = await prepFile(f); await files("upload", Object.assign({ booking_id: r.id }, p)); pending = false; await refresh(true); }
+      catch (e) { pending = false; msg.textContent = e.message; inp.value = ""; }
+    });
+    box.append(lab);
+  }
+  box.append(msg);
+  return box;
+}
+function passwordPanel() {
+  const p0 = passField("cp-old", "Current password", "current-password"), p1 = passField("cp-new", "New password, at least 8 characters", "new-password"), msg = el("p", { class: "msg", role: "status", style: "min-height:0" });
+  const form = el("form", { class: "panel", novalidate: "" }, [p0, p1, el("div", { class: "row" }, [el("button", { type: "submit", class: "btn small", text: "Change password" })]), msg]);
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (pending) return;
+    pending = true; msg.textContent = "Working\u2026";
+    try {
+      const j = await rpc("change_password", { p_token: U.token, p_old: p0.querySelector("input").value, p_new: p1.querySelector("input").value });
+      pending = false;
+      if (j.error) { msg.textContent = j.error; return; }
+      p0.querySelector("input").value = ""; p1.querySelector("input").value = ""; msg.textContent = "Password changed. Other devices were signed out.";
+    } catch (err) { pending = false; msg.textContent = err.message; }
+  });
+  return form;
+}
 function settleSoon() { pay("settle").then(() => refresh()).catch(() => {}); }
 async function goPay(bookingId, msg) {
   if (pending) return;
@@ -349,7 +422,7 @@ function renderBook() {
     const rec = bookingById(b.last);
     if (!rec || rec.status !== "Booked") { U.b = blankB(); draw(); return; }
     body.append(el("h2", { text: "You're booked with " + rec.proName }), summary(rec.kind, rec.trade, rec.proName, rec.slot, rec.what),
-      el("div", { class: "callout" }, [el("p", { text: "Payment received. Texts and emails are not connected on the test site, so tell " + rec.proName + " yourself. At the call time, each of you signs in, opens My account, taps Join the call, and allows the camera and microphone." })]),
+      el("div", { class: "callout" }, [el("p", { text: "Payment received. Texts and emails are not connected on the test site, so tell " + rec.proName + " yourself. At the call time, each of you signs in, opens My account, taps Join the call, and allows the camera and microphone. If you have a written quote, add a photo of it in My account so " + rec.proName + " can read it first." })]),
       el("div", { class: "row" }, [btn("Open the call room", () => { U.callId = rec.id; goTo("call"); }), el("a", { class: "btn alt", href: "#account", text: "Go to my calls" }), btn("Book another call", () => { U.b = blankB(); draw(); }, "btn alt")]));
   }
 }
@@ -406,6 +479,8 @@ function renderCall() {
   }
   liveStatus();
   body.append(box, msg);
+  const cf = fileBlock(r, false, asHome ? "home" : "pro");
+  if (cf) body.append(cf);
   poll = setInterval(() => { if (!pending) refresh(); }, 3000);
 }
 
@@ -485,7 +560,7 @@ function renderAccount() {
       e.preventDefault();
       if (pending) return;
       pending = true; msg.textContent = "Working\u2026";
-      try { const res = await rpc("signin", { p_email: U.si.email, p_pass: pf.querySelector("input").value, p_role: U.si.role }); U.token = res.token; U.tab = "calls"; save(); pending = false; await refresh(true); }
+      try { const res = await rpc("signin", { p_email: U.si.email, p_pass: pf.querySelector("input").value, p_role: U.si.role }); if (res.error) throw new Error(res.error); U.token = res.token; U.tab = "calls"; save(); pending = false; await refresh(true); }
       catch (err) { pending = false; msg.textContent = err.message; }
     });
     body.append(el("h1", { text: "My account" }), el("p", { class: "sub", style: "margin:0", text: resetDone ? "Your password is changed. Sign in with the new one." : "Sign in to see your calls, reviews and quotes." }), form,
@@ -508,6 +583,8 @@ function homeAccount(body, out) {
       if (r.status === "Unpaid") li.append(el("span", { class: "meta", text: "Payment isn't finished. This time is held for you for 30 minutes." }),
         el("div", { class: "row" }, [btn("Pay $" + PRICE, () => goPay(r.id, msg), "btn small"), btn("Cancel booking", () => act("cancel_unpaid", { p_id: r.id }, msg), "btn alt small")]));
       if (r.status === "Booked") li.append(el("div", {}, [btn("Join the call", () => { U.callId = r.id; goTo("call"); }, "btn small")]));
+      const fb = fileBlock(r, r.status === "Booked" || r.status === "Unpaid", "home");
+      if (fb && (r.status === "Booked" || r.status === "Unpaid" || r.file)) li.append(fb);
       if (r.status === "Awaiting") {
         const d = U.rf[r.id] || (U.rf[r.id] = { reason: "" });
         li.append(el("div", { class: "callout" }, [el("p", { text: "Were you satisfied with your call with " + name + "? Yes pays " + name + ". With no answer, payment goes through after 24 hours." }),
@@ -530,7 +607,8 @@ function homeAccount(body, out) {
     el("div", { class: "panel" }, [input("h-name", "Name", d, "name"), input("h-zip", "ZIP code", d, "zip", { inputmode: "numeric" }),
       el("p", { class: "meta", style: "margin:0", text: "Email: " + me.email + ". Tradespeople can't see it until you ask one for a quote." }),
       el("div", { class: "row" }, [btn("Save my details", () => act("save_details", { p_name: d.name, p_zip: d.zip }, dmsg), "btn small")]), dmsg,
-      el("p", { class: "meta", style: "margin:0" }, [document.createTextNode("You agreed to the Tradio terms on " + me.agreed + ". "), el("a", { href: "#terms", text: "Read the terms" })])]));
+      el("p", { class: "meta", style: "margin:0" }, [document.createTextNode("You agreed to the Tradio terms on " + me.agreed + ". "), el("a", { href: "#terms", text: "Read the terms" })])]),
+    el("h2", { text: "Password" }), passwordPanel());
 }
 function rateBlock(r, msg) {
   const box = el("div", { class: "callout" });
@@ -583,6 +661,8 @@ function proAccount(body, out) {
         el("span", { class: "meta", text: fmtSlot(r.slot) }), r.what && r.what.trim() ? el("span", { class: "meta", text: r.what.trim() }) : null,
         el("span", { class: "meta", text: r.quoteAsked ? "Contact: " + r.homeName + ", " + r.homeContact : "Contact details stay hidden unless the homeowner asks you for a quote." })]);
       if (r.status === "Booked") li.append(el("div", {}, [btn("Join the call", () => { U.callId = r.id; goTo("call"); }, "btn small")]));
+      const fb = fileBlock(r, false, "pro");
+      if (fb) li.append(fb);
       if (r.status === "Awaiting") li.append(el("span", { class: "meta", text: "Call done. You are paid when the homeowner confirms, or automatically after 24 hours." }));
       if (r.status === "Completed") li.append(el("span", { class: "meta", text: (r.why === "home-noshow" ? "The homeowner did not join" : "Call length " + dur(r.callSecs)) + " \u00b7 you earn $" + PAYOUT + (r.payout ? " \u00b7 sent to your Stripe account" : r.paid ? " \u00b7 payout on its way" : "") }));
       if (r.status === "Review") li.append(el("span", { class: "meta", text: "The homeowner asked for a refund. Tradio is reviewing it. You are paid if it is not approved." }));
@@ -601,7 +681,8 @@ function proAccount(body, out) {
     body.append(el("div", { class: "panel" }, [el("p", { class: "meta", style: "margin:0", text: "This is what homeowners read before they book you." }),
       input("pp-bio", "About you", d, "bio", {}, true), input("pp-specs", "What you can help with, separated by commas", d, "specs"), input("pp-area", "Neighborhood or town", d, "area"),
       el("div", { class: "row" }, [btn("Save profile", async () => { if (await act("save_profile", { p_bio: d.bio, p_specs: d.specs.split(",").map((s) => s.trim()).filter(Boolean), p_area: d.area }, msg)) $("net").textContent = ""; }, "btn small"),
-        btn("See my public profile", () => { U.viewPro = p.id; goTo("profile"); }, "btn alt small")]), msg]));
+        btn("See my public profile", () => { U.viewPro = p.id; goTo("profile"); }, "btn alt small")]), msg]),
+      el("h2", { text: "Password" }), passwordPanel());
   } else if (U.tab === "times") {
     const row = el("div", { class: "choices" }), msg = el("p", { class: "msg", role: "status", style: "min-height:0" });
     Object.keys(BLOCK_LABEL).forEach((k) => row.append(choice(BLOCK_LABEL[k], p.blocks[k] ? "Taking calls" : "Off", p.blocks[k], () => {

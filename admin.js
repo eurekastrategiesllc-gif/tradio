@@ -116,6 +116,19 @@ function personItem(u) {
   return li;
 }
 
+async function removeReview(r) {
+  note = "Working\u2026"; draw();
+  try { await rpc("admin_remove_review", { p_token: token, p_id: r.id }); note = "Review removed."; } catch (e) { note = e.message; }
+  await load();
+}
+function fileLink(r) {
+  const slot = el("div", { class: "row" });
+  slot.append(btn("View attached quote", async () => {
+    try { const j = await post(FUNCS + "files", { action: "link", token, booking_id: r.id }); slot.textContent = ""; slot.append(el("a", { class: "btn small", href: j.url, target: "_blank", rel: "noopener", text: "Open " + (j.name || "the quote") })); }
+    catch (e) { note = e.message; draw(); }
+  }, "btn alt small"));
+  return slot;
+}
 function bookingItem(r) {
   return el("li", {}, [el("span", { class: "who", text: r.homeName + " with " + r.proName }), el("div", {}, [statusPill(r), pill(r.kind), pill(r.trade)]),
     meta(fmtSlot(r.slot) + " \u00b7 " + r.homeContact), r.what && r.what.trim() ? meta(r.what.trim()) : null,
@@ -126,8 +139,10 @@ function bookingItem(r) {
     r.why === "account-closed" ? meta("Cancelled because an account on this call was closed.") : null,
     r.denied ? meta("You denied a refund request on this call.") : null,
     r.status === "Refunded" && r.why === "unsatisfied" ? meta("You approved a refund on this call.") : null,
-    r.rating ? meta("Review: " + starText(r.rating) + (r.review ? " " + r.review : "")) : null,
-    r.quote ? meta("Quote " + money(r.quote.amount) + ", " + r.quote.state.toLowerCase()) : r.quoteAsked ? meta("Homeowner asked for a quote") : null]);
+    r.rating ? meta("Review: " + starText(r.rating) + (r.review ? " " + r.review : "")) : r.reviewRemoved ? meta("You removed the review on this call.") : null,
+    r.quote ? meta("Quote " + money(r.quote.amount) + ", " + r.quote.state.toLowerCase()) : r.quoteAsked ? meta("Homeowner asked for a quote") : null,
+    r.file ? meta("Attached: " + r.file) : null, r.file ? fileLink(r) : null,
+    r.rating ? el("div", { class: "row" }, [btn("Remove this review", () => removeReview(r), "btn alt small")]) : null]);
 }
 
 function draw() {
@@ -141,7 +156,7 @@ function draw() {
     const form = el("form", { class: "panel", novalidate: "", style: "max-width:460px" }, [le, lp, el("div", { class: "row" }, [el("button", { type: "submit", class: "btn", text: "Sign in" })]), msg]);
     form.addEventListener("submit", async (e) => {
       e.preventDefault(); msg.textContent = "Working\u2026";
-      try { const j = await rpc("admin_signin", { p_email: email.value, p_pass: pass.value }); setToken(j.token); await load(); }
+      try { const j = await rpc("admin_signin", { p_email: email.value, p_pass: pass.value }); if (j.error) throw new Error(j.error); setToken(j.token); await load(); }
       catch (err) { msg.textContent = err.message; }
     });
     body.append(el("h1", { text: "Admin sign-in" }), el("p", { class: "sub", style: "margin:0", text: "Use the email and password of the account that owns Tradio." }), form);
