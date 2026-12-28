@@ -3,6 +3,7 @@
 const API = "https://ebzplisxjcomirbkwnpe.supabase.co/rest/v1/rpc/";
 const PUB = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVienBsaXN4amNvbWlyYmt3bnBlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg0MTg3OTQsImV4cCI6MjExMzk5NDc5NH0.4u7ZA7aSN76TKR2OGVYMKwZ-DPJLi0oQ8sHg5AyuWS0"; // public key, safe to ship
 
+const FUNCS = "https://ebzplisxjcomirbkwnpe.supabase.co/functions/v1/";
 const TRADES = ["Plumbing", "Heating and cooling", "Electrical", "Appliances"];
 const KINDS = [
   { id: "Quote check", note: "I have an estimate and want it looked over" },
@@ -75,7 +76,7 @@ function fmtSlot(iso) {
     t.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 }
 function statusPill(r) {
-  const label = { Booked: "Booked", Awaiting: "Waiting for the homeowner's answer", Review: "Refund under review", Completed: "Completed", Refunded: "Refunded" }[r.status] || r.status;
+  const label = { Unpaid: "Waiting for payment", Booked: "Booked", Awaiting: "Waiting for the homeowner's answer", Review: "Refund under review", Completed: "Completed", Refunded: "Refunded" }[r.status] || r.status;
   return pill(label, r.status === "Completed");
 }
 function input(id, labelText, obj, key, attrs, area) {
@@ -108,6 +109,23 @@ async function rpc(fn, args) {
   const j = await r.json().catch(() => null);
   if (!r.ok) throw new Error((j && j.message) || "Something went wrong. Try again.");
   return j;
+}
+/* Payments live in a server function that talks to Stripe. */
+async function pay(action, extra) {
+  let r;
+  try {
+    r = await fetch(FUNCS + "pay", { method: "POST", headers: { apikey: PUB, Authorization: "Bearer " + PUB, "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ action, token: U.token }, extra || {})) });
+  } catch (e) { throw new Error("Can't reach the payments server right now. Try again."); }
+  const j = await r.json().catch(() => null);
+  if (!r.ok) throw new Error((j && j.message) || "The payments server had a problem. Try again.");
+  return j;
+}
+function settleSoon() { pay("settle").then(() => refresh()).catch(() => {}); }
+async function goPay(bookingId, msg) {
+  if (pending) return;
+  pending = true; msg.textContent = "Opening Stripe\u2026";
+  try { const j = await pay("checkout", { booking_id: bookingId }); save(); pending = false; location.href = j.url; }
+  catch (e) { pending = false; msg.textContent = e.message; }
 }
 function take(j) {
   D = j; skew = j.now - Date.now(); loaded = true;
@@ -253,7 +271,7 @@ function choice(label, note, pressed, onPick) {
 }
 function summary(kind, trade, proName, slot, what) {
   const dl = el("dl", { class: "summary" });
-  const rows = [["Call", kind + ", " + trade.toLowerCase()], ["With", proName], ["When", fmtSlot(slot)], ["Price", "$" + PRICE + " (not charged on the test site)"]];
+  const rows = [["Call", kind + ", " + trade.toLowerCase()], ["With", proName], ["When", fmtSlot(slot)], ["Price", "$" + PRICE + " (test payment)"]];
   if (what && what.trim()) rows.push(["Problem", what.trim()]);
   rows.forEach((x) => dl.append(el("dt", { text: x[0] }), el("dd", { text: x[1] })));
   return dl;
@@ -308,9 +326,9 @@ function renderBook() {
         agreeBox("s-agree", U.sign, "I agree to the Tradio terms. Advice on a call is information only, and a call I miss is not refunded."));
       if (isPro()) body.append(el("p", { class: "meta", style: "margin:0", text: "You are signed in as a tradesperson. Booking creates a separate homeowner account and switches you to it." }));
     }
-    body.append(summary(b.kind, b.trade, p.name, b.slot, b.what), el("div", { class: "callout" }, [el("p", { text: "Payment is not connected on the test site. In the live version you would pay $" + PRICE + " by card here, and Tradio holds it until the call is done." })]),
+    body.append(summary(b.kind, b.trade, p.name, b.slot, b.what), el("div", { class: "callout" }, [el("p", { text: "Next you pay $" + PRICE + " on Stripe's secure page. Tradio holds it until the call is done. This is a test, so use card 4242 4242 4242 4242 with any future date and any 3 digits." })]),
       el("div", { class: "row" }, [btn("Back", () => step(2), "btn alt"),
-        btn("Confirm booking", async () => {
+        btn("Continue to payment", async () => {
           if (pending) return;
           if (!signedIn) {
             if (!U.sign.agree) { msg.textContent = "Tick the box to agree to the Tradio terms."; return; }
@@ -321,14 +339,15 @@ function renderBook() {
           }
           const j = await act("book", { p_pro: b.pro, p_kind: b.kind, p_what: b.what, p_slot: b.slot }, msg);
           if (!j) { if (!signedIn) refresh(true); return; }
-          U.b = Object.assign(blankB(), { step: 4, last: j.newId });
-          draw(); $("view-book").scrollIntoView();
+          U.b = blankB(); save();
+          const m2 = $("net"); await goPay(j.newId, m2);
+          if (m2.textContent) goTo("account");
         })]), msg);
   } else {
     const rec = bookingById(b.last);
     if (!rec || rec.status !== "Booked") { U.b = blankB(); draw(); return; }
     body.append(el("h2", { text: "You're booked with " + rec.proName }), summary(rec.kind, rec.trade, rec.proName, rec.slot, rec.what),
-      el("div", { class: "callout" }, [el("p", { text: "Texts and emails are not connected on the test site, so tell " + rec.proName + " yourself. At the call time, each of you signs in, opens My account, taps Join the call, and allows the camera and microphone." })]),
+      el("div", { class: "callout" }, [el("p", { text: "Payment received. Texts and emails are not connected on the test site, so tell " + rec.proName + " yourself. At the call time, each of you signs in, opens My account, taps Join the call, and allows the camera and microphone." })]),
       el("div", { class: "row" }, [btn("Open the call room", () => { U.callId = rec.id; goTo("call"); }), el("a", { class: "btn alt", href: "#account", text: "Go to my calls" }), btn("Book another call", () => { U.b = blankB(); draw(); }, "btn alt")]));
   }
 }
@@ -365,7 +384,7 @@ function renderCall() {
       }));
   } else if (!theirs) {
     box.append(el("p", { text: asHome ? "You're in. Waiting for " + other + " to join. If they don't, report it and you are refunded automatically." : "You're in. Waiting for " + other + " to join. If they don't, report it. You are still paid and they are not refunded." }),
-      btn("Report that " + other + " didn't join", async () => { if (await act("call_noshow", { p_id: r.id }, msg)) { U.tab = "calls"; goTo("account"); } }, "btn alt"),
+      btn("Report that " + other + " didn't join", async () => { if (await act("call_noshow", { p_id: r.id }, msg)) { settleSoon(); U.tab = "calls"; goTo("account"); } }, "btn alt"),
       el("p", { class: "meta", text: "This page checks every few seconds. On the test site you can report a no-show 2 minutes after you joined." }));
   } else {
     liveStart(r, asHome ? "home" : "pro");
@@ -443,16 +462,18 @@ function homeAccount(body, out) {
     D.bookings.slice().reverse().forEach((r) => {
       const name = r.proName, msg = el("p", { class: "msg", role: "status", style: "min-height:0" });
       const li = el("li", {}, [el("span", { class: "who", text: r.kind + " with " + name }), el("div", {}, [statusPill(r), pill(r.trade)]), el("span", { class: "meta", text: fmtSlot(r.slot) + " \u00b7 $" + PRICE })]);
+      if (r.status === "Unpaid") li.append(el("span", { class: "meta", text: "Payment isn't finished. This time is held for you for 30 minutes." }),
+        el("div", { class: "row" }, [btn("Pay $" + PRICE, () => goPay(r.id, msg), "btn small"), btn("Cancel booking", () => act("cancel_unpaid", { p_id: r.id }, msg), "btn alt small")]));
       if (r.status === "Booked") li.append(el("div", {}, [btn("Join the call", () => { U.callId = r.id; goTo("call"); }, "btn small")]));
       if (r.status === "Awaiting") {
         const d = U.rf[r.id] || (U.rf[r.id] = { reason: "" });
         li.append(el("div", { class: "callout" }, [el("p", { text: "Were you satisfied with your call with " + name + "? Yes pays " + name + ". With no answer, payment goes through after 24 hours." }),
-          btn("Yes, I was satisfied", () => act("satisfied", { p_id: r.id }, msg), "btn small"),
+          btn("Yes, I was satisfied", async () => { if (await act("satisfied", { p_id: r.id }, msg)) settleSoon(); }, "btn small"),
           input("rf-" + r.id, "Not satisfied? Tell us what went wrong", d, "reason", {}, true),
           btn("Request a refund", async () => { if (await act("request_refund", { p_id: r.id, p_reason: d.reason }, msg)) { delete U.rf[r.id]; save(); } }, "btn alt small")]));
       }
       if (r.status === "Review") li.append(el("span", { class: "meta", text: "You asked for a refund. Tradio is reviewing it." }));
-      if (r.status === "Refunded") li.append(el("span", { class: "meta", text: r.why === "pro-noshow" ? name + " did not join. You were refunded $" + PRICE + " automatically." : "Refund of $" + PRICE + " approved." }));
+      if (r.status === "Refunded") li.append(el("span", { class: "meta", text: r.why === "pro-noshow" ? name + " did not join. You are refunded $" + PRICE + " automatically." : "Refund of $" + PRICE + " approved." }), r.paid ? el("span", { class: "meta", text: r.refundSent ? "The refund has been sent to your card." : "The refund is being sent to your card." }) : null);
       if (r.status === "Completed" && r.why === "home-noshow") li.append(el("span", { class: "meta", text: "You did not join this call. Under the terms, a missed call is not refunded." }));
       if (r.status === "Completed" && r.denied) li.append(el("span", { class: "meta", text: "Your refund request was reviewed and not approved." }));
       if (r.status === "Completed" && r.why !== "home-noshow") { li.append(rateBlock(r, msg)); li.append(quoteBlockHome(r, msg)); }
@@ -493,6 +514,18 @@ function proAccount(body, out) {
   const p = proById(D.me.id);
   body.append(el("div", { class: "row", style: "justify-content:space-between" }, [el("h1", { text: D.me.name }), out]));
   if (!p) { body.append(el("p", { class: "empty", text: "Your profile could not be loaded. Tap Refresh." })); return; }
+  if (!p.ready) {
+    const vmsg = el("p", { class: "msg", role: "status", style: "min-height:0" });
+    body.append(el("div", { class: "callout" }, [el("p", { style: "font-weight:600", text: "One step before homeowners can book you" }),
+      el("p", { text: "Stripe verifies your identity and sets up your payouts. Stripe asks for your SSN and bank details on its own secure pages, and Tradio never sees them. On this test site, use Stripe's test values, not your real details." }),
+      el("div", { class: "row" }, [btn("Verify with Stripe", async () => {
+        if (pending) return; pending = true; vmsg.textContent = "Opening Stripe\u2026";
+        try { const j = await pay("onboard"); pending = false; location.href = j.url; } catch (e) { pending = false; vmsg.textContent = e.message; }
+      }, "btn small"), btn("I finished. Check again", async () => {
+        vmsg.textContent = "Checking\u2026";
+        try { const j = await pay("onboard_check"); await refresh(true); if (!j.ready) $("net").textContent = j.started ? "Stripe still needs more from you. Tap Verify with Stripe to continue." : "You haven't started yet. Tap Verify with Stripe."; } catch (e) { vmsg.textContent = e.message; }
+      }, "btn alt small")]), vmsg]));
+  }
   const tabs = el("div", { class: "chips" });
   [["calls", "Calls"], ["profile", "Profile"], ["times", "Availability"], ["money", "Earnings and reviews"]].forEach((t) =>
     tabs.append(el("button", { type: "button", class: "chip", "aria-pressed": String(U.tab === t[0]), text: t[1], on: { click: () => { U.tab = t[0]; draw(); } } })));
@@ -508,7 +541,7 @@ function proAccount(body, out) {
         el("span", { class: "meta", text: r.quoteAsked ? "Contact: " + r.homeName + ", " + r.homeContact : "Contact details stay hidden unless the homeowner asks you for a quote." })]);
       if (r.status === "Booked") li.append(el("div", {}, [btn("Join the call", () => { U.callId = r.id; goTo("call"); }, "btn small")]));
       if (r.status === "Awaiting") li.append(el("span", { class: "meta", text: "Call done. You are paid when the homeowner confirms, or automatically after 24 hours." }));
-      if (r.status === "Completed") li.append(el("span", { class: "meta", text: (r.why === "home-noshow" ? "The homeowner did not join" : "Call length " + dur(r.callSecs)) + " \u00b7 you earn $" + PAYOUT }));
+      if (r.status === "Completed") li.append(el("span", { class: "meta", text: (r.why === "home-noshow" ? "The homeowner did not join" : "Call length " + dur(r.callSecs)) + " \u00b7 you earn $" + PAYOUT + (r.payout ? " \u00b7 sent to your Stripe account" : r.paid ? " \u00b7 payout on its way" : "") }));
       if (r.status === "Review") li.append(el("span", { class: "meta", text: "The homeowner asked for a refund. Tradio is reviewing it. You are paid if it is not approved." }));
       if (r.status === "Refunded") li.append(el("span", { class: "meta", text: r.why === "pro-noshow" ? "You did not join this call. The homeowner was refunded automatically and it is not paid." : "Tradio approved a refund for this call, so it is not paid." }));
       if (r.quoteAsked && !r.quote) {
@@ -538,7 +571,10 @@ function proAccount(body, out) {
     const tot = el("div", { class: "totals" });
     [[String(done), "Completed calls"], ["$" + done * PAYOUT, "Earned from calls"], [String(jobs), "Jobs won from quotes"], [ratingLine(p), "Rating", true]]
       .forEach((t) => tot.append(el("div", {}, [el("b", t[2] ? { class: "words", text: t[0] } : { text: t[0] }), el("span", { text: t[1] })])));
-    body.append(tot, el("p", { class: "meta", style: "margin:0", text: "Earnings are test figures. No money moves on the test site." }), el("h2", { text: "Reviews" }));
+    const pmsg = el("p", { class: "msg", role: "status", style: "min-height:0" });
+    body.append(tot, el("p", { class: "meta", style: "margin:0", text: "Test money only. Payouts go to your Stripe account." }),
+      p.ready ? el("div", { class: "row" }, [btn("Open my Stripe payouts page", async () => { pmsg.textContent = "Opening Stripe\u2026"; try { const j = await pay("dashboard"); location.href = j.url; } catch (e) { pmsg.textContent = e.message; } }, "btn alt small")]) : null, pmsg,
+      el("h2", { text: "Reviews" }));
     const rs = p.reviews || [];
     if (!rs.length) body.append(el("p", { class: "empty", text: "No reviews yet." }));
     else body.append(el("ul", { class: "list" }, rs.map((r) => el("li", {}, [el("span", { class: "rated", text: starText(r.rating) }), r.review ? el("span", { text: r.review }) : null, el("span", { class: "meta", text: r.by + " \u00b7 " + r.kind })]))));
@@ -563,17 +599,22 @@ function renderOwner() {
   const tot = el("div", { class: "totals" });
   [[String(all.length), "Calls booked"], [String(done), "Completed"], ["$" + done * PAYOUT, "Owed to tradespeople"], ["$" + done * KEEP, "Tradio keeps, before card fees"], [String(refunded), "Refunded"], [String(asks.length), "Refund requests waiting"]]
     .forEach((t) => tot.append(el("div", {}, [el("b", { text: t[0] }), el("span", { text: t[1] })])));
-  body.append(tot, el("p", { class: "meta", style: "margin:0 0 24px", text: "Test figures. No money moves on the test site." }), msg);
+  body.append(tot, el("p", { class: "meta", style: "margin:0 0 12px", text: "Stripe test mode. No real money moves. Payouts and refunds run by themselves every few minutes." }),
+    el("div", { class: "row", style: "margin-bottom:24px" }, [btn("Run payouts and refunds now", async () => {
+      msg.textContent = "Working\u2026";
+      try { const j = await pay("settle"); await refresh(true); $("net").textContent = "Done. Payments confirmed: " + j.confirmed + ". Payouts sent: " + j.paidOut + ". Refunds sent: " + j.refunded + ". Waiting on tradesperson setup: " + j.waiting + ". Errors: " + j.errors + "."; }
+      catch (e) { msg.textContent = e.message; }
+    }, "btn alt small")]), msg);
 
   body.append(el("h2", { style: "margin-bottom:12px", text: "Refund requests" }));
   if (!asks.length) body.append(el("p", { class: "empty", text: "No refund requests waiting." }));
   else body.append(el("ul", { class: "list" }, asks.map((r) => el("li", {}, [el("span", { class: "who", text: r.homeName + " with " + r.proName }), el("div", {}, [pill("Not satisfied", true), pill(r.kind)]),
     el("span", { class: "meta", text: "Both joined. Call length " + dur(r.callSecs) + ". " + (r.video ? "Video connected." : "Video did not connect.") }), r.reason ? el("span", { class: "meta", text: "Homeowner's reason: " + r.reason }) : null,
-    el("div", { class: "row" }, [btn("Approve refund of $" + PRICE, () => act("owner_refund", { p_id: r.id, p_approve: true }, msg), "btn small"), btn("Deny and pay " + r.proName, () => act("owner_refund", { p_id: r.id, p_approve: false }, msg), "btn alt small")])]))));
+    el("div", { class: "row" }, [btn("Approve refund of $" + PRICE, async () => { if (await act("owner_refund", { p_id: r.id, p_approve: true }, msg)) settleSoon(); }, "btn small"), btn("Deny and pay " + r.proName, async () => { if (await act("owner_refund", { p_id: r.id, p_approve: false }, msg)) settleSoon(); }, "btn alt small")])]))));
 
   body.append(el("h2", { style: "margin-bottom:12px", text: "People" }));
   body.append(el("ul", { class: "list" }, people.slice().reverse().map((u) => el("li", {}, [el("span", { class: "who", text: u.name }),
-    el("div", {}, [pill(u.role === "pro" ? "Tradesperson" : "Homeowner"), u.trade ? pill(u.trade) : null, u.status ? pill(u.status) : null]),
+    el("div", {}, [pill(u.role === "pro" ? "Tradesperson" : "Homeowner"), u.trade ? pill(u.trade) : null, u.status ? pill(u.status) : null, u.role === "pro" ? pill(u.verified ? "Verified by Stripe" : "Not verified yet", !!u.verified) : null]),
     el("span", { class: "meta", text: [u.email, u.phone, u.years ? u.years + " years" : "", u.cred, u.area, "joined " + u.joined].filter(Boolean).join(" \u00b7 ") })]))));
 
   body.append(el("h2", { style: "margin-bottom:12px", text: "All bookings" }));
@@ -584,6 +625,8 @@ function renderOwner() {
     r.status === "Refunded" ? el("span", { class: "meta", text: r.why === "pro-noshow" ? "Refunded automatically: the tradesperson did not join" : "Refund approved by you: homeowner not satisfied" }) : null,
     r.why === "home-noshow" ? el("span", { class: "meta", text: "Homeowner did not join. Not refunded, " + r.proName + " earns $" + PAYOUT }) : null,
     r.denied ? el("span", { class: "meta", text: "Refund request denied by you" }) : null,
+    el("span", { class: "meta", text: "Money: " + (!r.paid ? "not paid yet" : r.refundSent ? "paid, then refunded on Stripe" : r.payout ? "paid, $" + PAYOUT + " sent to " + r.proName + ", Tradio keeps $" + KEEP : "paid, held by Tradio") }),
+    r.settleError ? el("span", { class: "meta", text: "Payment note: " + r.settleError }) : null,
     r.rating ? el("span", { class: "meta", text: "Review: " + starText(r.rating) + (r.review ? " " + r.review : "") }) : null,
     r.quote ? el("span", { class: "meta", text: "Quote " + money(r.quote.amount) + ", " + r.quote.state.toLowerCase() }) : r.quoteAsked ? el("span", { class: "meta", text: "Homeowner asked for a quote" }) : null]))));
 
@@ -604,5 +647,16 @@ function drawBrand() {
 (function start() {
   const saved = load();
   if (saved && saved.v === 1) U = Object.assign(freshU(), saved);
-  fillProForm(); drawBrand(); draw(); refresh(true);
+  fillProForm(); drawBrand(); draw();
+  const q = new URLSearchParams(location.search);
+  const clean = () => { try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) { /* keep the address as it is */ } };
+  if (q.get("paid")) {
+    const bid = q.get("paid");
+    $("net").textContent = "Confirming your payment\u2026";
+    pay("confirm", { booking_id: bid }).then((j) => { $("net").textContent = j.paid ? "" : "Stripe hasn't confirmed the payment yet. Tap Refresh in a moment."; if (j.paid) U.b = Object.assign(blankB(), { step: 4, last: bid }); })
+      .catch((e) => { $("net").textContent = e.message; }).then(() => { clean(); return refresh(true); }).then(() => { if (U.b.step === 4) goTo("book"); });
+  } else if (q.get("onboarded")) {
+    U.tab = "calls";
+    pay("onboard_check").catch(() => {}).then(() => { clean(); refresh(true); });
+  } else { if (q.get("unpaid")) clean(); refresh(true); }
 })();

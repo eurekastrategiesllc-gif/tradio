@@ -40,7 +40,7 @@ nav a{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--rule);
 nav a[aria-current="page"]{border-bottom:3px solid var(--pencil);font-weight:600}
 .whoami{font-size:14px;color:var(--muted);padding:0 0 10px;min-height:1.6em}
 </style>
-<div class="notice">Test site. Tradio is a working name. No card is charged. Please use it only with people you know.</div>
+<div class="notice">Test site. Payments run in Stripe test mode, so no real money moves. Pay with test card 4242 4242 4242 4242.</div>
 <div class="wrap">
 <header class="top">
   <a class="mark" href="#home">Tradio<span>.</span></a>
@@ -317,7 +317,7 @@ footer{padding:28px 0 40px;font-size:14px;color:var(--muted);display:grid;gap:14
 
 <main id="view-book" class="wrap flow" hidden>
   <h1>Book a call</h1>
-  <p class="sub" style="margin-bottom:0">This is a test site, so no payment is taken.</p>
+  <p class="sub" style="margin-bottom:0">Test payments only. Use card 4242 4242 4242 4242 with any future date and any 3 digits.</p>
   <ol class="progress" id="progress" aria-hidden="true"><li></li><li></li><li></li><li></li></ol>
   <div class="panel" id="book-body"></div>
 </main>
@@ -331,7 +331,8 @@ footer{padding:28px 0 40px;font-size:14px;color:var(--muted);display:grid;gap:14
       <p class="pull">No crawlspaces. No ladders. No truck.</p>
       <p class="sub">Tradio is for plumbers, electricians, HVAC techs and appliance techs in the Philadelphia area. Working or retired, homeowners need your read on their problem.</p>
       <ul class="perks">
-        <li><b>$30 for a 20-minute call</b><span>Paid automatically once the homeowner confirms they were satisfied.</span></li>
+        <li><b>$30 for a 20-minute call</b><span>Paid to your Stripe account once the homeowner confirms they were satisfied.</span></li>
+        <li><b>Verified through Stripe</b><span>Stripe confirms your identity and collects your tax details on its own secure pages. Tradio never sees your SSN.</span></li>
         <li><b>Working? Fill the gaps in your week</b><span>Take calls between jobs, in the evening, or on a rain day.</span></li>
         <li><b>Retired? Keep earning from your experience</b><span>Calls are on video, from your kitchen table.</span></li>
         <li><b>Calls can turn into jobs</b><span>If the homeowner asks you for a quote after the call, the job is yours to bid.</span></li>
