@@ -8,6 +8,7 @@ const KEY = "tradio-admin-v1";
 let token = null, D = null, tab = "overview", note = "";
 const links = {};          // one-time reset links made in this visit, by account id
 let asksReset = [];        // people who used "Forgot your password?"
+let timed = false;         // call rooms open only near the booked time
 let confirmClose = "";     // account id waiting for a second tap
 try { token = localStorage.getItem(KEY); } catch (e) { /* no storage: sign in each visit */ }
 
@@ -59,7 +60,7 @@ async function load() {
   if (!token) { D = null; draw(); return; }
   try {
     const j = await rpc("state", { p_token: token });
-    if (!j.me || !j.me.owner) { setToken(null); D = null; } else { D = j; asksReset = await rpc("admin_reset_requests", { p_token: token }).catch(() => asksReset); }
+    if (!j.me || !j.me.owner) { setToken(null); D = null; } else { D = j; asksReset = await rpc("admin_reset_requests", { p_token: token }).catch(() => asksReset); timed = await rpc("admin_settings", { p_token: token }).then((s) => !!s.timed).catch(() => timed); }
     $("net").textContent = "";
   } catch (e) { $("net").textContent = e.message; }
   draw();
@@ -137,6 +138,9 @@ function bookingItem(r) {
     r.why === "pro-noshow" ? meta("The tradesperson did not join. Refunded automatically.") : null,
     r.why === "home-noshow" ? meta("The homeowner did not join. Not refunded.") : null,
     r.why === "account-closed" ? meta("Cancelled because an account on this call was closed.") : null,
+    r.why === "home-cancel" ? meta("The homeowner cancelled 24 hours or more ahead. Refunded.") : null,
+    r.why === "pro-cancel" ? meta("The tradesperson cancelled. Homeowner refunded.") : null,
+    r.why === "late-cancel" ? meta("The homeowner cancelled less than 24 hours ahead. Not refunded, tradesperson paid.") : null,
     r.denied ? meta("You denied a refund request on this call.") : null,
     r.status === "Refunded" && r.why === "unsatisfied" ? meta("You approved a refund on this call.") : null,
     r.rating ? meta("Review: " + starText(r.rating) + (r.review ? " " + r.review : "")) : r.reviewRemoved ? meta("You removed the review on this call.") : null,
@@ -181,6 +185,9 @@ function draw() {
       .forEach((t) => tot.append(el("div", {}, [el("b", { text: t[0] }), el("span", { text: t[1] })])));
     body.append(tot, el("p", { class: "meta", style: "margin:0", text: "Stripe test mode. No real money moves. Payouts and refunds run by themselves every 5 minutes." }),
       el("div", { class: "row" }, [btn("Run payouts and refunds now", settle, "btn alt small")]));
+    body.append(el("h2", { text: "Call room timing" }), el("div", { class: "callout" }, [
+      el("p", { text: timed ? "On. A call room opens 10 minutes before the booked time, and a no-show can be reported 10 minutes after it." : "Off, for testing. Anyone on a booking can join its room at any time, and a no-show can be reported 2 minutes after joining." }),
+      btn(timed ? "Turn off for testing" : "Turn on for launch", async () => { note = "Working\u2026"; draw(); try { const s = await rpc("admin_settings", { p_token: token, p_timed: !timed }); timed = !!s.timed; note = ""; } catch (e) { note = e.message; } draw(); }, "btn alt small")]));
     body.append(el("h2", { text: "Needs your attention" }));
     const wantReset = asksReset.map((x) => Object.assign({ asked: x.asked }, people.find((u) => u.id === x.userId) || {})).filter((u) => u.id);
     const linked = people.filter((u) => links[u.id] && !wantReset.some((w) => w.id === u.id));

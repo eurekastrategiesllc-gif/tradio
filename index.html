@@ -357,7 +357,7 @@ footer{padding:28px 0 40px;font-size:14px;color:var(--muted);display:grid;gap:14
       <label for="a-lic">License or certification<input id="a-lic" data-k="lic" placeholder="PA master plumber, EPA 608, and so on"></label>
       <label for="a-area">Neighborhood or town<input id="a-area" data-k="area" placeholder="South Philadelphia"></label>
       <label for="a-bio">A few lines about your experience<textarea id="a-bio" data-k="bio"></textarea></label>
-      <label class="check" for="a-agree"><input id="a-agree" type="checkbox"><span>I agree to the <a href="#terms">Tradio terms</a>, including that I am independent and my profile is accurate.</span></label>
+      <label class="check" for="a-agree"><input id="a-agree" type="checkbox"><span>I agree to the <a href="#terms">Tradio terms</a> and <a href="#privacy">privacy policy</a>, including that I am independent and my profile is accurate.</span></label>
       <button class="btn" type="submit">Send application</button>
       <p class="msg" id="pro-msg" role="status"></p>
     </form>
@@ -378,14 +378,44 @@ footer{padding:28px 0 40px;font-size:14px;color:var(--muted);display:grid;gap:14
     <p>Tradespeople will not guide gas line work or work inside an electrical panel over video. If you smell gas or face any emergency, leave and call 911 or your utility. Do not wait for a call.</p>
     <h2>5. Missed calls</h2>
     <p>If the call record confirms the tradesperson did not join, the homeowner is refunded automatically. If the homeowner does not join the call, the call is not refunded and the tradesperson is paid for the time they set aside.</p>
-    <h2>6. Refunds</h2>
-    <p>A homeowner who was not satisfied can request a refund after the call. Tradio reviews every such request and decides whether to refund. Apart from a confirmed tradesperson no-show, refunds are not automatic.</p>
-    <h2>7. Quotes and jobs after the call</h2>
+    <h2>6. Cancellations</h2>
+    <p>A homeowner who cancels 24 hours or more before the call time gets a full refund. A homeowner who cancels less than 24 hours before the call time is not refunded, and the tradesperson is paid for the time they set aside. A tradesperson may cancel at any time, and the homeowner is then refunded in full.</p>
+    <h2>7. Refunds</h2>
+    <p>A homeowner who was not satisfied can request a refund after the call. Tradio reviews every such request and decides whether to refund. Apart from a confirmed tradesperson no-show and the cancellation rules above, refunds are not automatic.</p>
+    <h2>8. Quotes and jobs after the call</h2>
     <p>A homeowner may ask the tradesperson for a quote. Any quote, job, price, warranty or dispute that follows is between the homeowner and the tradesperson. Tradio is not responsible for that work.</p>
-    <h2>8. Tradespeople</h2>
+    <h2>9. Tradespeople</h2>
     <p>Tradespeople are independent and not employees of Tradio. Each one confirms that the experience, licenses and certifications on their profile are true and current, and is responsible for their own taxes and insurance.</p>
-    <h2>9. Reviews</h2>
+    <h2>10. Reviews</h2>
     <p>Only a homeowner who completed a call can review that tradesperson. Reviews must be honest and about the call.</p>
+  </div>
+</main>
+
+<main id="view-privacy" class="wrap flow" hidden>
+  <h1>Privacy policy</h1>
+  <p class="sub">What Tradio collects, why, and who sees it. This is a draft and has not been reviewed by a lawyer.</p>
+  <div class="terms">
+    <h2>What we collect</h2>
+    <p>When you create an account: your name, email address, ZIP code and a password. The password is stored in scrambled form that we cannot read. Tradespeople also give a phone number, their trade, years of experience, license or certification, area, and a short description.</p>
+    <p>When you use Tradio: your bookings, what you wrote about your problem, any quote you upload, the times each person joined and ended a call, reviews, and quotes sent through the site.</p>
+    <h2>What we do not collect</h2>
+    <p>Tradio never sees or stores card numbers, bank details or Social Security numbers. Those go directly to Stripe, our payment provider, on Stripe's own pages. Calls are not recorded, and the video and sound do not pass through or stay on Tradio's servers.</p>
+    <h2>Who sees what</h2>
+    <p>A tradesperson's profile, reviews and first-name review credits are public. A tradesperson you book sees your first name, your description of the problem and any quote you attached. They see your full name and email only if you ask them for a quote. Tradio's administrator can see all account and booking details in order to run the service, settle refunds and handle complaints.</p>
+    <h2>Companies that help run Tradio</h2>
+    <p>Stripe processes payments and verifies tradespeople. Supabase stores Tradio's data. GitHub hosts the website. Google provides the fonts and the service that helps two phones find each other for a video call, which involves your device's network address. During a call, the other person's device also learns your network address.</p>
+    <h2>Cookies and tracking</h2>
+    <p>Tradio does not use advertising or tracking cookies. Your browser stores a sign-in token and your unfinished form entries so the site works between visits.</p>
+    <h2>How long we keep it</h2>
+    <p>We keep account and booking records while your account is open and afterward for as long as tax, payment and legal rules require. Closing an account blocks sign-in and hides the profile but keeps those records.</p>
+    <h2>Your choices</h2>
+    <p>You can change your name, ZIP code, password and profile in your account. To close your account, or to ask for a copy or deletion of your information, contact Tradio.</p>
+    <h2>Children</h2>
+    <p>Tradio is for adults. Do not use it if you are under 18.</p>
+    <h2>Changes</h2>
+    <p>If this policy changes in a way that matters, we will say so on the site before the change takes effect.</p>
+    <h2 id="privacy-contact-h" hidden>Contact</h2>
+    <p id="privacy-contact" hidden></p>
   </div>
 </main>
 
@@ -396,7 +426,7 @@ footer{padding:28px 0 40px;font-size:14px;color:var(--muted);display:grid;gap:14
     <div style="margin-bottom:8px;font-weight:600;color:var(--ink)">Try a brand color</div>
     <div class="chips" id="brand-chips"></div>
   </div>
-  <div><a href="#terms">Tradio terms (draft)</a></div>
+  <div><a href="#terms">Terms</a> &nbsp;·&nbsp; <a href="#privacy">Privacy</a><span id="support-line"></span></div>
   <div>Tradio is a working name for a service planned for Philadelphia, PA. Prices and rules are proposals. The quote on the home page is an illustration. This is a test site: please do not enter anything sensitive.</div>
 </footer>
 

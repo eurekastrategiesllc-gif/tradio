@@ -14,6 +14,7 @@ const BLOCKS = { morning: [[9, 0], [10, 30]], midday: [[12, 30]], evening: [[17,
 const BLOCK_LABEL = { morning: "Mornings", midday: "Lunchtime", evening: "Evenings" };
 const BRANDS = [["green", "Green", "#0a7d50"], ["blue", "Blue", "#1a5fd6"], ["orange", "Orange", "#d9480f"]];
 const KEY = "tradio-site-v1";
+const SUPPORT = "";   // support email shown on the site; empty until the owner supplies it
 
 const blankB = () => ({ step: 1, trade: "", kind: "", what: "", pro: "", slot: "", last: "" });
 const blankA = () => ({ name: "", email: "", phone: "", trade: "Plumbing", status: "Working", years: "", lic: "", area: "", bio: "", agree: false });
@@ -24,7 +25,7 @@ let U = freshU();                       // this browser's own state. Never holds
 let D = { now: Date.now(), me: null, hasOwner: false, pros: [], bookings: [], owner: null }; // what the server says
 let skew = 0, lastSig = "", loaded = false, pending = false, tick = 0, poll = 0;
 let resetCode = "", resetDone = false;   // from a one-time reset link; never saved
-let forgot = false, forgotSent = false;
+let forgot = false, forgotSent = false, cancelAsk = "";
 
 /* ---------- helpers ---------- */
 const $ = (id) => document.getElementById(id);
@@ -99,7 +100,7 @@ function agreeBox(id, obj, text) {
   const c = el("input", { id, type: "checkbox" });
   c.checked = !!obj.agree;
   c.addEventListener("change", () => { obj.agree = c.checked; save(); });
-  return el("label", { class: "check", for: id }, [c, el("span", {}, [document.createTextNode(text + " "), el("a", { href: "#terms", text: "Read the Tradio terms" })])]);
+  return el("label", { class: "check", for: id }, [c, el("span", {}, [document.createTextNode(text + " "), el("a", { href: "#terms", text: "Terms" }), document.createTextNode(" and "), el("a", { href: "#privacy", text: "privacy policy" }), document.createTextNode(".")])]);
 }
 
 /* ---------- talking to the server ---------- */
@@ -178,6 +179,17 @@ function fileBlock(r, canAdd, who) {
   }
   box.append(msg);
   return box;
+}
+/* Cancel a paid call, with a second tap that spells out what happens to the money. */
+function cancelBlock(r, asHome, msg) {
+  const early = new Date(r.slot).getTime() - (Date.now() + skew) >= 24 * 3600 * 1000;
+  if (cancelAsk !== r.id) return el("div", {}, [btn("Cancel this call", () => { cancelAsk = r.id; draw(); }, "btn alt small")]);
+  const what = !asHome ? "If you cancel, " + first(r.homeName) + " is refunded in full and you are not paid for this call."
+    : early ? "The call is more than 24 hours away, so you get a full refund of $" + PRICE + "."
+    : "The call is less than 24 hours away, so you will not be refunded and " + r.proName + " is still paid.";
+  return el("div", { class: "callout" }, [el("p", { text: what }), el("div", { class: "row" }, [
+    btn(asHome && !early ? "Cancel anyway, no refund" : "Yes, cancel this call", async () => { cancelAsk = ""; if (await act("cancel_booking", { p_id: r.id }, msg)) settleSoon(); }, "btn small"),
+    btn("Keep the call", () => { cancelAsk = ""; draw(); }, "btn alt small")])]);
 }
 function passwordPanel() {
   const p0 = passField("cp-old", "Current password", "current-password"), p1 = passField("cp-new", "New password, at least 8 characters", "new-password"), msg = el("p", { class: "msg", role: "status", style: "min-height:0" });
@@ -281,7 +293,7 @@ function liveStop() {
 }
 
 /* ---------- routing ---------- */
-const VIEWS = ["home", "tradespeople", "profile", "book", "call", "join-as-pro", "account", "terms"];
+const VIEWS = ["home", "tradespeople", "profile", "book", "call", "join-as-pro", "account", "terms", "privacy"];
 const RENDER = { tradespeople: renderPros, profile: renderProfile, book: renderBook, call: renderCall, account: renderAccount };
 function current() { const h = location.hash.replace("#", ""); return VIEWS.includes(h) ? h : "home"; }
 function draw() {
@@ -398,7 +410,7 @@ function renderBook() {
       body.append(el("p", { class: "sub", style: "margin:0" }, [document.createTextNode("Your account keeps your calls, reviews and quotes in one place. Already have one? "), el("a", { href: "#account", text: "Sign in" }), document.createTextNode(" and come back.")]),
         input("s-name", "Your name", U.sign, "name", { autocomplete: "name" }), input("s-email", "Email", U.sign, "email", { type: "email", autocomplete: "email" }), pf,
         input("s-zip", "ZIP code", U.sign, "zip", { inputmode: "numeric", autocomplete: "postal-code" }),
-        agreeBox("s-agree", U.sign, "I agree to the Tradio terms. Advice on a call is information only, and a call I miss is not refunded."));
+        agreeBox("s-agree", U.sign, "I agree to Tradio's terms and privacy policy. Advice on a call is information only. A call I miss, or cancel less than 24 hours ahead, is not refunded."));
       if (isPro()) body.append(el("p", { class: "meta", style: "margin:0", text: "You are signed in as a tradesperson. Booking creates a separate homeowner account and switches you to it." }));
     }
     body.append(summary(b.kind, b.trade, p.name, b.slot, b.what), el("div", { class: "callout" }, [el("p", { text: "Next you pay $" + PRICE + " on Stripe's secure page. Tradio holds it until the call is done." })]),
@@ -583,6 +595,7 @@ function homeAccount(body, out) {
       if (r.status === "Unpaid") li.append(el("span", { class: "meta", text: "Payment isn't finished. This time is held for you for 30 minutes." }),
         el("div", { class: "row" }, [btn("Pay $" + PRICE, () => goPay(r.id, msg), "btn small"), btn("Cancel booking", () => act("cancel_unpaid", { p_id: r.id }, msg), "btn alt small")]));
       if (r.status === "Booked") li.append(el("div", {}, [btn("Join the call", () => { U.callId = r.id; goTo("call"); }, "btn small")]));
+      if (r.status === "Booked" && !r.t0) li.append(cancelBlock(r, true, msg));
       const fb = fileBlock(r, r.status === "Booked" || r.status === "Unpaid", "home");
       if (fb && (r.status === "Booked" || r.status === "Unpaid" || r.file)) li.append(fb);
       if (r.status === "Awaiting") {
@@ -593,10 +606,13 @@ function homeAccount(body, out) {
           btn("Request a refund", async () => { if (await act("request_refund", { p_id: r.id, p_reason: d.reason }, msg)) { delete U.rf[r.id]; save(); } }, "btn alt small")]));
       }
       if (r.status === "Review") li.append(el("span", { class: "meta", text: "You asked for a refund. Tradio is reviewing it." }));
-      if (r.status === "Refunded") li.append(el("span", { class: "meta", text: r.why === "pro-noshow" ? name + " did not join. You are refunded $" + PRICE + " automatically." : r.why === "account-closed" ? "This call was cancelled by Tradio." : "Refund of $" + PRICE + " approved." }), r.paid ? el("span", { class: "meta", text: r.refundSent ? "The refund has been sent to your card." : "The refund is being sent to your card." }) : null);
+      if (r.status === "Refunded") li.append(el("span", { class: "meta", text: ({ "pro-noshow": name + " did not join. You are refunded $" + PRICE + " automatically.", "account-closed": "This call was cancelled by Tradio.",
+        "home-cancel": "You cancelled more than 24 hours ahead, so you are refunded $" + PRICE + ".", "pro-cancel": name + " cancelled this call. You are refunded $" + PRICE + "." })[r.why] || "Refund of $" + PRICE + " approved." }),
+        r.paid ? el("span", { class: "meta", text: r.refundSent ? "The refund has been sent to your card." : "The refund is being sent to your card." }) : null);
+      if (r.status === "Completed" && r.why === "late-cancel") li.append(el("span", { class: "meta", text: "You cancelled less than 24 hours before the call. Under the terms, it is not refunded." }));
       if (r.status === "Completed" && r.why === "home-noshow") li.append(el("span", { class: "meta", text: "You did not join this call. Under the terms, a missed call is not refunded." }));
       if (r.status === "Completed" && r.denied) li.append(el("span", { class: "meta", text: "Your refund request was reviewed and not approved." }));
-      if (r.status === "Completed" && r.why !== "home-noshow") { li.append(rateBlock(r, msg)); li.append(quoteBlockHome(r, msg)); }
+      if (r.status === "Completed" && r.why !== "home-noshow" && r.why !== "late-cancel") { li.append(rateBlock(r, msg)); li.append(quoteBlockHome(r, msg)); }
       li.append(msg);
       ul.append(li);
     });
@@ -661,12 +677,14 @@ function proAccount(body, out) {
         el("span", { class: "meta", text: fmtSlot(r.slot) }), r.what && r.what.trim() ? el("span", { class: "meta", text: r.what.trim() }) : null,
         el("span", { class: "meta", text: r.quoteAsked ? "Contact: " + r.homeName + ", " + r.homeContact : "Contact details stay hidden unless the homeowner asks you for a quote." })]);
       if (r.status === "Booked") li.append(el("div", {}, [btn("Join the call", () => { U.callId = r.id; goTo("call"); }, "btn small")]));
+      if (r.status === "Booked" && !r.t0) li.append(cancelBlock(r, false, msg));
       const fb = fileBlock(r, false, "pro");
       if (fb) li.append(fb);
       if (r.status === "Awaiting") li.append(el("span", { class: "meta", text: "Call done. You are paid when the homeowner confirms, or automatically after 24 hours." }));
-      if (r.status === "Completed") li.append(el("span", { class: "meta", text: (r.why === "home-noshow" ? "The homeowner did not join" : "Call length " + dur(r.callSecs)) + " \u00b7 you earn $" + PAYOUT + (r.payout ? " \u00b7 sent to your Stripe account" : r.paid ? " \u00b7 payout on its way" : "") }));
+      if (r.status === "Completed") li.append(el("span", { class: "meta", text: (r.why === "home-noshow" ? "The homeowner did not join" : r.why === "late-cancel" ? "The homeowner cancelled less than 24 hours ahead" : "Call length " + dur(r.callSecs)) + " \u00b7 you earn $" + PAYOUT + (r.payout ? " \u00b7 sent to your Stripe account" : r.paid ? " \u00b7 payout on its way" : "") }));
       if (r.status === "Review") li.append(el("span", { class: "meta", text: "The homeowner asked for a refund. Tradio is reviewing it. You are paid if it is not approved." }));
-      if (r.status === "Refunded") li.append(el("span", { class: "meta", text: r.why === "pro-noshow" ? "You did not join this call. The homeowner was refunded automatically and it is not paid." : r.why === "account-closed" ? "This call was cancelled by Tradio." : "Tradio approved a refund for this call, so it is not paid." }));
+      if (r.status === "Refunded") li.append(el("span", { class: "meta", text: ({ "pro-noshow": "You did not join this call. The homeowner was refunded automatically and it is not paid.", "account-closed": "This call was cancelled by Tradio.",
+        "home-cancel": "The homeowner cancelled more than 24 hours ahead. They were refunded and this call is not paid.", "pro-cancel": "You cancelled this call. The homeowner was refunded." })[r.why] || "Tradio approved a refund for this call, so it is not paid." }));
       if (r.quoteAsked && !r.quote) {
         const d = U.qd[r.id] || (U.qd[r.id] = { amount: "", note: "" });
         li.append(el("div", { class: "callout" }, [el("p", { text: first(r.homeName) + " asked you for a quote." }), input("qa-" + r.id, "Your price for the job, in dollars", d, "amount", { inputmode: "decimal" }), input("qn-" + r.id, "What's included", d, "note", {}, true),
@@ -718,6 +736,10 @@ function drawBrand() {
   const saved = load();
   if (saved && saved.v === 1) U = Object.assign(freshU(), saved);
   fillProForm(); drawBrand(); draw();
+  if (SUPPORT) {
+    $("support-line").append(document.createTextNode(" \u00a0\u00b7\u00a0 Help: " + SUPPORT));
+    $("privacy-contact-h").hidden = false; $("privacy-contact").hidden = false; $("privacy-contact").textContent = "Questions about this policy or your information: " + SUPPORT;
+  }
   const q = new URLSearchParams(location.search);
   const clean = () => { try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) { /* keep the address as it is */ } };
   if (q.get("reset")) {
