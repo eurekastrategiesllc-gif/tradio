@@ -14,7 +14,6 @@ const BLOCKS = { morning: [[9, 0], [10, 30]], midday: [[12, 30]], evening: [[17,
 const BLOCK_LABEL = { morning: "Mornings", midday: "Lunchtime", evening: "Evenings" };
 const BRANDS = [["green", "Green", "#0a7d50"], ["blue", "Blue", "#1a5fd6"], ["orange", "Orange", "#d9480f"]];
 const KEY = "tradio-site-v1";
-const SUPPORT = "";   // support email shown on the site; empty until the owner supplies it
 
 const blankB = () => ({ step: 1, trade: "", kind: "", what: "", pro: "", slot: "", last: "" });
 const blankA = () => ({ name: "", email: "", phone: "", trade: "Plumbing", status: "Working", years: "", lic: "", area: "", bio: "", agree: false });
@@ -25,7 +24,7 @@ let U = freshU();                       // this browser's own state. Never holds
 let D = { now: Date.now(), me: null, hasOwner: false, pros: [], bookings: [], owner: null }; // what the server says
 let skew = 0, lastSig = "", loaded = false, pending = false, tick = 0, poll = 0;
 let resetCode = "", resetDone = false;   // from a one-time reset link; never saved
-let forgot = false, forgotSent = false, cancelAsk = "";
+let forgot = false, forgotSent = false, cancelAsk = "", contactSent = false;
 
 /* ---------- helpers ---------- */
 const $ = (id) => document.getElementById(id);
@@ -293,8 +292,8 @@ function liveStop() {
 }
 
 /* ---------- routing ---------- */
-const VIEWS = ["home", "tradespeople", "profile", "book", "call", "join-as-pro", "account", "terms", "privacy"];
-const RENDER = { tradespeople: renderPros, profile: renderProfile, book: renderBook, call: renderCall, account: renderAccount };
+const VIEWS = ["home", "tradespeople", "profile", "book", "call", "join-as-pro", "account", "terms", "privacy", "contact"];
+const RENDER = { tradespeople: renderPros, profile: renderProfile, book: renderBook, call: renderCall, account: renderAccount, contact: renderContact };
 function current() { const h = location.hash.replace("#", ""); return VIEWS.includes(h) ? h : "home"; }
 function draw() {
   clearInterval(tick); clearInterval(poll);
@@ -517,6 +516,35 @@ $("pro-form").addEventListener("submit", async (e) => {
   } catch (err) { pending = false; msg.textContent = err.message; }
 });
 
+/* ---------- contact ---------- */
+function renderContact() {
+  const body = $("contact-body");
+  body.textContent = "";
+  body.append(el("h1", { text: "Contact Tradio" }));
+  if (contactSent) {
+    body.append(el("div", { class: "callout" }, [el("p", { text: "Message sent. We reply by email, usually within a day." })]), el("div", {}, [btn("Send another message", () => { contactSent = false; draw(); }, "btn alt small")]));
+    return;
+  }
+  if (!U.ct) U.ct = { name: "", email: "", body: "" };
+  if (D.me && !U.ct.name) U.ct.name = D.me.name;
+  if (D.me && !U.ct.email) U.ct.email = D.me.email;
+  const msg = el("p", { class: "msg", role: "status" });
+  const form = el("form", { class: "panel", novalidate: "" }, [input("ct-name", "Your name", U.ct, "name", { autocomplete: "name" }), input("ct-email", "Your email, so we can reply", U.ct, "email", { type: "email", autocomplete: "email" }),
+    input("ct-body", "How can we help?", U.ct, "body", {}, true), el("div", { class: "row" }, [el("button", { type: "submit", class: "btn", text: "Send message" })]), msg]);
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (pending) return;
+    pending = true; msg.textContent = "Working\u2026";
+    try {
+      const j = await rpc("contact", { p_name: U.ct.name, p_email: U.ct.email, p_body: U.ct.body, p_token: U.token });
+      pending = false;
+      if (j.error) { msg.textContent = j.error; return; }
+      U.ct.body = ""; contactSent = true; draw();
+    } catch (err) { pending = false; msg.textContent = err.message; }
+  });
+  body.append(el("p", { class: "sub", style: "margin:0", text: "Questions, problems with a call, or a request about your account. If it's an emergency such as a gas smell, leave and call 911 or your utility." }), form);
+}
+
 /* ---------- accounts ---------- */
 function renderAccount() {
   const body = $("acct-body");
@@ -736,10 +764,6 @@ function drawBrand() {
   const saved = load();
   if (saved && saved.v === 1) U = Object.assign(freshU(), saved);
   fillProForm(); drawBrand(); draw();
-  if (SUPPORT) {
-    $("support-line").append(document.createTextNode(" \u00a0\u00b7\u00a0 Help: " + SUPPORT));
-    $("privacy-contact-h").hidden = false; $("privacy-contact").hidden = false; $("privacy-contact").textContent = "Questions about this policy or your information: " + SUPPORT;
-  }
   const q = new URLSearchParams(location.search);
   const clean = () => { try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) { /* keep the address as it is */ } };
   if (q.get("reset")) {

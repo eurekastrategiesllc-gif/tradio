@@ -9,6 +9,7 @@ let token = null, D = null, tab = "overview", note = "";
 const links = {};          // one-time reset links made in this visit, by account id
 let asksReset = [];        // people who used "Forgot your password?"
 let timed = false;         // call rooms open only near the booked time
+let inbox = [];            // open messages from the Contact page
 let confirmClose = "";     // account id waiting for a second tap
 try { token = localStorage.getItem(KEY); } catch (e) { /* no storage: sign in each visit */ }
 
@@ -60,7 +61,7 @@ async function load() {
   if (!token) { D = null; draw(); return; }
   try {
     const j = await rpc("state", { p_token: token });
-    if (!j.me || !j.me.owner) { setToken(null); D = null; } else { D = j; asksReset = await rpc("admin_reset_requests", { p_token: token }).catch(() => asksReset); timed = await rpc("admin_settings", { p_token: token }).then((s) => !!s.timed).catch(() => timed); }
+    if (!j.me || !j.me.owner) { setToken(null); D = null; } else { D = j; asksReset = await rpc("admin_reset_requests", { p_token: token }).catch(() => asksReset); timed = await rpc("admin_settings", { p_token: token }).then((s) => !!s.timed).catch(() => timed); inbox = await rpc("admin_messages", { p_token: token }).catch(() => inbox); }
     $("net").textContent = "";
   } catch (e) { $("net").textContent = e.message; }
   draw();
@@ -174,7 +175,7 @@ function draw() {
   const asks = all.filter((r) => r.status === "Review"), pros = people.filter((u) => u.role === "pro"), homes = people.filter((u) => u.role === "home");
   const upcoming = all.filter((r) => r.status === "Booked"), stuck = all.filter((r) => r.settleError);
   const tabs = el("div", { class: "chips" });
-  [["overview", "Overview", asksReset.length], ["refunds", "Refund requests", asks.length], ["bookings", "Bookings", all.length], ["people", "People", people.length]].forEach((t) =>
+  [["overview", "Overview", asksReset.length], ["refunds", "Refund requests", asks.length], ["messages", "Messages", inbox.length], ["bookings", "Bookings", all.length], ["people", "People", people.length]].forEach((t) =>
     tabs.append(el("button", { type: "button", class: "chip", "aria-pressed": String(tab === t[0]), text: t[1] + (t[2] ? " (" + t[2] + ")" : ""), on: { click: () => { tab = t[0]; note = ""; draw(); } } })));
   body.append(el("h1", { text: "Tradio admin" }), tabs, el("p", { class: "msg", role: "status", style: "min-height:0", text: note }));
 
@@ -191,10 +192,11 @@ function draw() {
     body.append(el("h2", { text: "Needs your attention" }));
     const wantReset = asksReset.map((x) => Object.assign({ asked: x.asked }, people.find((u) => u.id === x.userId) || {})).filter((u) => u.id);
     const linked = people.filter((u) => links[u.id] && !wantReset.some((w) => w.id === u.id));
-    if (!asks.length && !stuck.length && !wantReset.length && !linked.length) body.append(el("p", { class: "empty", style: "margin:0", text: "Nothing right now." }));
+    if (!asks.length && !stuck.length && !wantReset.length && !linked.length && !inbox.length) body.append(el("p", { class: "empty", style: "margin:0", text: "Nothing right now." }));
     if (wantReset.length || linked.length) body.append(el("h2", { style: "font-size:20px", text: "Password reset requests" }),
       el("p", { class: "meta", style: "margin:0", text: "These people tapped \u201cForgot your password?\u201d on the site. Make a link and send it to the email shown." }),
       el("ul", { class: "list" }, wantReset.concat(linked).map((u) => { const li = personItem(u); if (u.asked) li.insertBefore(meta("Asked " + u.asked), li.children[2]); return li; })));
+    if (inbox.length) body.append(el("div", { class: "callout" }, [el("p", { text: inbox.length + (inbox.length === 1 ? " message is" : " messages are") + " waiting for a reply." }), btn("Read messages", () => { tab = "messages"; draw(); }, "btn small")]));
     if (asks.length) body.append(el("div", { class: "callout" }, [el("p", { text: asks.length + (asks.length === 1 ? " refund request is" : " refund requests are") + " waiting for your decision." }), btn("Review refund requests", () => { tab = "refunds"; draw(); }, "btn small")]));
     if (stuck.length) body.append(el("ul", { class: "list" }, stuck.map((r) => el("li", {}, [el("span", { class: "who", text: r.homeName + " with " + r.proName }), meta("Payment note: " + r.settleError)]))));
     const jobs = all.filter((r) => r.quote && r.quote.state === "Accepted");
@@ -205,6 +207,13 @@ function draw() {
     else body.append(el("ul", { class: "list" }, asks.map((r) => el("li", {}, [el("span", { class: "who", text: r.homeName + " with " + r.proName }), el("div", {}, [pill("Not satisfied", true), pill(r.kind)]),
       meta("Both joined. Call length " + dur(r.callSecs) + ". " + (r.video ? "Video connected." : "Video did not connect.")), r.reason ? meta("Homeowner's reason: " + r.reason) : meta("No reason given."), meta("Money: " + moneyLine(r)),
       el("div", { class: "row" }, [btn("Approve refund of $" + PRICE, () => decide(r, true), "btn small"), btn("Deny and pay " + r.proName, () => decide(r, false), "btn alt small")])]))));
+  } else if (tab === "messages") {
+    body.append(el("p", { class: "sub", style: "margin:0", text: "Sent from the Contact page. Reply from your own email, then mark the message done." }));
+    if (!inbox.length) body.append(el("p", { class: "empty", style: "margin:0", text: "No messages waiting." }));
+    else body.append(el("ul", { class: "list" }, inbox.map((m) => el("li", {}, [el("span", { class: "who", text: m.name }),
+      el("div", {}, [pill(m.member === "pro" ? "Tradesperson" : m.member === "home" ? "Homeowner" : "Not signed in")]), meta(m.email + " \u00b7 " + m.sent), el("span", { style: "white-space:pre-wrap;overflow-wrap:anywhere", text: m.body }),
+      el("div", { class: "row" }, [el("a", { class: "btn small", href: "mailto:" + encodeURIComponent(m.email) + "?subject=" + encodeURIComponent("Your message to Tradio"), text: "Reply by email" }),
+        btn("Mark done", async () => { note = "Working\u2026"; draw(); try { inbox = await rpc("admin_messages", { p_token: token, p_done: m.id }); note = ""; } catch (e) { note = e.message; } draw(); }, "btn alt small")])]))));
   } else if (tab === "bookings") {
     if (!all.length) body.append(el("p", { class: "empty", style: "margin:0", text: "No bookings yet." }));
     else body.append(el("ul", { class: "list" }, all.map(bookingItem)));
