@@ -142,6 +142,51 @@ async function act(fn, args, msg) {
   }
 }
 
+/* ---------- live video ---------- */
+const Live = { call: null, id: null, local: null, ready: false, note: "", state: "", lv: null, rv: null, status: null };
+const LIVE_TEXT = { "": "", starting: "Starting video\u2026", connecting: "Connecting video\u2026", connected: "Video connected.", reconnecting: "The connection dropped. Reconnecting\u2026",
+  failed: "Video couldn't connect. This can happen on some networks. Switch one phone between Wi-Fi and mobile data, then tap Reconnect video." };
+function liveNodes() {
+  if (Live.lv) return;
+  Live.lv = el("video", { class: "self", playsinline: "", autoplay: "" }); Live.lv.muted = true;
+  Live.rv = el("video", { playsinline: "", autoplay: "" });
+  Live.status = el("p", { class: "meta", role: "status", style: "margin:0" });
+}
+function liveStatus() { if (Live.status) Live.status.textContent = [LIVE_TEXT[Live.state] || "", Live.note].filter(Boolean).join(" "); }
+async function liveMedia() {
+  liveNodes(); Live.note = "";
+  const md = navigator.mediaDevices;
+  if (!md || !md.getUserMedia || !window.RTCPeerConnection) { Live.note = "This browser can't do video calls. Try Safari on iPhone or Chrome on Android."; Live.ready = true; return; }
+  try { Live.local = await md.getUserMedia({ video: { facingMode: "user" }, audio: true }); }
+  catch (e) {
+    try { Live.local = await md.getUserMedia({ audio: true }); Live.note = "Your camera isn't available, so you are on audio only."; }
+    catch (e2) { Live.local = null; Live.note = "Your camera and microphone are blocked, so the other person can't see or hear you. Allow them in your browser settings and reload."; }
+  }
+  if (Live.local) Live.lv.srcObject = Live.local;
+  Live.ready = true;
+}
+function liveStart(r, role) {
+  if (Live.call && Live.id === r.id) return;
+  if (Live.call) Live.call.stop();
+  if (!window.RTCPeerConnection) return;
+  Live.id = r.id; Live.state = "starting";
+  Live.call = createCall({ PC: window.RTCPeerConnection, role, local: Live.local,
+    send: (fn, args) => rpc(fn, Object.assign({ p_token: U.token, p_id: r.id }, args)),
+    onState: (s) => { Live.state = s; liveStatus(); if (s === "failed" || s === "connected") { if (current() === "call" && !pending) draw(); } },
+    onRemote: (stream, track) => {
+      if (stream) Live.rv.srcObject = stream;
+      else { const ms = Live.rv.srcObject || new MediaStream(); ms.addTrack(track); Live.rv.srcObject = ms; }
+      Live.rv.play().catch(() => {});
+    } });
+  Live.call.start();
+}
+function liveStop() {
+  if (Live.call) { Live.call.stop(); Live.call = null; }
+  if (Live.local) { Live.local.getTracks().forEach((t) => t.stop()); Live.local = null; }
+  if (Live.lv) { Live.lv.srcObject = null; Live.rv.srcObject = null; }
+  Live.id = null; Live.ready = false; Live.state = ""; Live.note = "";
+}
+
 /* ---------- routing ---------- */
 const VIEWS = ["home", "tradespeople", "profile", "book", "call", "join-as-pro", "account", "owner", "terms"];
 const RENDER = { tradespeople: renderPros, profile: renderProfile, book: renderBook, call: renderCall, account: renderAccount, owner: renderOwner };
@@ -149,6 +194,7 @@ function current() { const h = location.hash.replace("#", ""); return VIEWS.incl
 function draw() {
   clearInterval(tick); clearInterval(poll);
   const v = current();
+  if (v !== "call") liveStop();
   for (const name of VIEWS) $("view-" + name).hidden = name !== v;
   const navKey = v === "profile" ? "tradespeople" : v === "call" ? "account" : v;
   document.querySelectorAll("nav a").forEach((a) => {
@@ -282,7 +328,7 @@ function renderBook() {
     const rec = bookingById(b.last);
     if (!rec || rec.status !== "Booked") { U.b = blankB(); draw(); return; }
     body.append(el("h2", { text: "You're booked with " + rec.proName }), summary(rec.kind, rec.trade, rec.proName, rec.slot, rec.what),
-      el("div", { class: "callout" }, [el("p", { text: "Texts and emails are not connected on the test site, so tell " + rec.proName + " yourself. At the call time, each of you signs in, opens My account, and taps Join the call." })]),
+      el("div", { class: "callout" }, [el("p", { text: "Texts and emails are not connected on the test site, so tell " + rec.proName + " yourself. At the call time, each of you signs in, opens My account, taps Join the call, and allows the camera and microphone." })]),
       el("div", { class: "row" }, [btn("Open the call room", () => { U.callId = rec.id; goTo("call"); }), el("a", { class: "btn alt", href: "#account", text: "Go to my calls" }), btn("Book another call", () => { U.b = blankB(); draw(); }, "btn alt")]));
   }
 }
@@ -292,31 +338,52 @@ function renderCall() {
   const body = $("call-body"), r = bookingById(U.callId);
   body.textContent = "";
   const back = el("div", {}, [el("a", { class: "btn", href: "#account", text: "Go to my account" })]);
-  if (!D.me) { body.append(el("h1", { text: "Call room" }), el("p", { class: "empty", text: loaded ? "Sign in to join your call." : "Loading\u2026" }), back); return; }
-  if (!r) { body.append(el("h1", { text: "Call room" }), el("p", { class: "empty", text: "There is no open call here. Open one from your account." }), back); return; }
-  if (r.status !== "Booked") { body.append(el("h1", { text: "This call has ended" }), el("p", { class: "empty", text: "Go to your account for the next step." }), back); return; }
+  if (!D.me) { liveStop(); body.append(el("h1", { text: "Call room" }), el("p", { class: "empty", text: loaded ? "Sign in to join your call." : "Loading\u2026" }), back); return; }
+  if (!r) { liveStop(); body.append(el("h1", { text: "Call room" }), el("p", { class: "empty", text: "There is no open call here. Open one from your account." }), back); return; }
+  if (r.status !== "Booked") { liveStop(); body.append(el("h1", { text: "This call has ended" }), el("p", { class: "empty", text: "Go to your account for the next step." }), back); return; }
   const asHome = D.me.id === r.home;
   const mine = asHome ? r.jh : r.jp, theirs = asHome ? r.jp : r.jh;
   const other = asHome ? r.proName : first(r.homeName);
-  const tile = (name, on) => el("div", { class: "tile" + (on ? "" : " off") }, [el("div", {}, [el("b", { text: name }), document.createTextNode(on ? "Joined" : "Not joined yet")])]);
   const msg = el("p", { class: "msg", role: "status" });
-  body.append(el("h1", { text: r.kind + " with " + other }), el("p", { class: "sub", style: "margin:0", text: fmtSlot(r.slot) + ". Live video is the next stage of the build. For now this room records who joined and when, across both phones." }),
-    el("div", { class: "room" }, [tile("You", mine), tile(other, theirs)]));
+  liveNodes();
+  const both = mine && theirs && Live.ready;
+  const cap = el("div", { class: "cap", text: !Live.ready ? "" : !theirs ? "Waiting for " + other + "\u2026" : Live.state === "connected" ? other : "" });
+  const stage = el("div", { class: "stage" }, [Live.rv, Live.lv, cap]);
+  Live.lv.hidden = !Live.local;
+  body.append(el("h1", { text: r.kind + " with " + other }), el("p", { class: "sub", style: "margin:0", text: fmtSlot(r.slot) + ". The video connects your two phones directly and is not recorded." }), stage, Live.status);
+  if (Live.local) Live.lv.play().catch(() => {});
+  if (Live.rv.srcObject) Live.rv.play().catch(() => {});
   const box = el("div", { class: "callout" });
-  if (!mine) {
-    box.append(el("p", { text: "Tap Join when you're ready. Tradio records the time you joined." }), btn("Join", () => act("call_join", { p_id: r.id }, msg)));
+  if (!Live.ready) {
+    box.append(el("p", { text: "Tradio needs your camera and microphone for the call. Your phone will ask you to allow them." }),
+      btn(mine ? "Turn on camera and microphone" : "Join with camera and microphone", async () => {
+        if (pending) return;
+        msg.textContent = "Waiting for your camera\u2026";
+        await liveMedia();
+        if (current() !== "call") { liveStop(); return; }
+        if (!mine) { if (!(await act("call_join", { p_id: r.id }, msg))) draw(); } else draw();
+      }));
   } else if (!theirs) {
     box.append(el("p", { text: asHome ? "You're in. Waiting for " + other + " to join. If they don't, report it and you are refunded automatically." : "You're in. Waiting for " + other + " to join. If they don't, report it. You are still paid and they are not refunded." }),
       btn("Report that " + other + " didn't join", async () => { if (await act("call_noshow", { p_id: r.id }, msg)) { U.tab = "calls"; goTo("account"); } }, "btn alt"),
       el("p", { class: "meta", text: "This page checks every few seconds. On the test site you can report a no-show 2 minutes after you joined." }));
   } else {
+    liveStart(r, asHome ? "home" : "pro");
     const clock = el("p", { class: "clock" });
     const secs = () => Math.max(0, Math.floor((Date.now() + skew - r.t0) / 1000));
     const show = () => { const s = secs(); clock.textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
     show(); tick = setInterval(show, 1000);
-    box.append(el("p", { text: "Both people are connected. There is no minimum length. When the call ends, the homeowner is asked if they were satisfied." }), clock,
-      btn("End call", async () => { if (await act("call_end", { p_id: r.id }, msg)) { U.tab = "calls"; goTo("account"); } }));
+    const row = el("div", { class: "row" });
+    if (Live.local) {
+      const at = Live.local.getAudioTracks()[0], vt = Live.local.getVideoTracks()[0];
+      if (at) row.append(btn(at.enabled ? "Mute" : "Unmute", () => { at.enabled = !at.enabled; draw(); }, "btn alt small"));
+      if (vt) row.append(btn(vt.enabled ? "Camera off" : "Camera on", () => { vt.enabled = !vt.enabled; draw(); }, "btn alt small"));
+    }
+    if (Live.state === "failed" && Live.call) row.append(btn("Reconnect video", () => { Live.call.retry(); }, "btn alt small"));
+    row.append(btn("End call", async () => { if (await act("call_end", { p_id: r.id }, msg)) { liveStop(); U.tab = "calls"; goTo("account"); } }));
+    box.append(clock, row, el("p", { class: "meta", text: "There is no minimum length. When the call ends, the homeowner is asked if they were satisfied." }));
   }
+  liveStatus();
   body.append(box, msg);
   poll = setInterval(() => { if (!pending) refresh(); }, 3000);
 }
@@ -501,7 +568,7 @@ function renderOwner() {
   body.append(el("h2", { style: "margin-bottom:12px", text: "Refund requests" }));
   if (!asks.length) body.append(el("p", { class: "empty", text: "No refund requests waiting." }));
   else body.append(el("ul", { class: "list" }, asks.map((r) => el("li", {}, [el("span", { class: "who", text: r.homeName + " with " + r.proName }), el("div", {}, [pill("Not satisfied", true), pill(r.kind)]),
-    el("span", { class: "meta", text: "Both joined. Call length " + dur(r.callSecs) + "." }), r.reason ? el("span", { class: "meta", text: "Homeowner's reason: " + r.reason }) : null,
+    el("span", { class: "meta", text: "Both joined. Call length " + dur(r.callSecs) + ". " + (r.video ? "Video connected." : "Video did not connect.") }), r.reason ? el("span", { class: "meta", text: "Homeowner's reason: " + r.reason }) : null,
     el("div", { class: "row" }, [btn("Approve refund of $" + PRICE, () => act("owner_refund", { p_id: r.id, p_approve: true }, msg), "btn small"), btn("Deny and pay " + r.proName, () => act("owner_refund", { p_id: r.id, p_approve: false }, msg), "btn alt small")])]))));
 
   body.append(el("h2", { style: "margin-bottom:12px", text: "People" }));
@@ -513,7 +580,7 @@ function renderOwner() {
   if (!all.length) body.append(el("p", { class: "empty", text: "No bookings yet." }));
   else body.append(el("ul", { class: "list" }, all.slice().reverse().map((r) => el("li", {}, [el("span", { class: "who", text: r.homeName + " with " + r.proName }), el("div", {}, [statusPill(r), pill(r.kind), pill(r.trade)]),
     el("span", { class: "meta", text: fmtSlot(r.slot) + " \u00b7 " + r.homeContact }), r.what && r.what.trim() ? el("span", { class: "meta", text: r.what.trim() }) : null,
-    r.callSecs ? el("span", { class: "meta", text: "Call length " + dur(r.callSecs) + (r.status === "Completed" && !r.denied ? " \u00b7 " + r.proName + " earns $" + PAYOUT + (r.auto ? " after 24 hours with no answer" : "") : "") }) : null,
+    r.callSecs ? el("span", { class: "meta", text: "Call length " + dur(r.callSecs) + (r.video ? " \u00b7 video connected" : " \u00b7 video did not connect") + (r.status === "Completed" && !r.denied ? " \u00b7 " + r.proName + " earns $" + PAYOUT + (r.auto ? " after 24 hours with no answer" : "") : "") }) : null,
     r.status === "Refunded" ? el("span", { class: "meta", text: r.why === "pro-noshow" ? "Refunded automatically: the tradesperson did not join" : "Refund approved by you: homeowner not satisfied" }) : null,
     r.why === "home-noshow" ? el("span", { class: "meta", text: "Homeowner did not join. Not refunded, " + r.proName + " earns $" + PAYOUT }) : null,
     r.denied ? el("span", { class: "meta", text: "Refund request denied by you" }) : null,

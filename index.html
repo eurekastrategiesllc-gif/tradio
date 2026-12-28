@@ -151,7 +151,7 @@ nav a[aria-current="page"]{border-bottom:3px solid var(--pencil);font-weight:600
   <ol class="steps">
     <li><h3>Tell us what's going on</h3><p>Pick the trade and describe the problem in a sentence or two.</p></li>
     <li><h3>Pick a person and a time</h3><p>Read their profile and reviews, and choose a slot that suits you.</p></li>
-    <li><h3>Get on the call</h3><p>The video runs right here on Tradio. Walk them through it on camera.</p></li>
+    <li><h3>Get on the call</h3><p>The video runs right here on Tradio. Allow your camera and microphone, then walk them through it.</p></li>
     <li><h3>Hire them, or don't</h3><p>After the call you can ask that tradesperson for a written quote. Asking is free and it's your choice.</p></li>
   </ol>
 </div>
@@ -285,6 +285,11 @@ textarea{min-height:84px;resize:vertical}
 .tile.off{background:var(--rule);color:var(--ink)}
 .tile b{display:block;font:700 22px/1.1 var(--display)}
 .clock{font:700 44px/1 var(--display);font-variant-numeric:tabular-nums;margin:0}
+.stage{position:relative;background:#101418;border-radius:12px;overflow:hidden;aspect-ratio:3/4;max-height:70vh;width:100%;max-width:560px}
+.stage video{display:block;width:100%;height:100%;object-fit:cover;background:#101418}
+.stage video.self{position:absolute;right:10px;bottom:10px;width:30%;height:auto;aspect-ratio:3/4;border-radius:8px;border:2px solid #fff;transform:scaleX(-1)}
+.stage .cap{position:absolute;left:12px;top:10px;right:12px;color:#fff;font:600 15px/1.3 var(--body);text-shadow:0 1px 3px rgba(0,0,0,.7)}
+@media (min-width:761px){.stage{aspect-ratio:4/3}}
 .pros{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:start}
 .perks{margin:0 0 8px;padding:0;list-style:none;display:grid;gap:14px}
 .perks li{border-top:1px solid var(--rule);padding-top:12px}
@@ -395,6 +400,7 @@ footer{padding:28px 0 40px;font-size:14px;color:var(--muted);display:grid;gap:14
   <div>Tradio is a working name for a service planned for Philadelphia, PA. Prices and rules are proposals. The quote on the home page is an illustration. This is a test site: please do not enter anything sensitive.</div>
 </footer>
 
+<script src="call.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
