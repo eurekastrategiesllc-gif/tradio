@@ -7,6 +7,7 @@ const PRICE = 40, PAYOUT = 30, KEEP = PRICE - PAYOUT;
 const KEY = "tradio-admin-v1";
 let token = null, D = null, tab = "overview", note = "";
 const links = {};          // one-time reset links made in this visit, by account id
+let asksReset = [];        // people who used "Forgot your password?"
 let confirmClose = "";     // account id waiting for a second tap
 try { token = localStorage.getItem(KEY); } catch (e) { /* no storage: sign in each visit */ }
 
@@ -58,7 +59,7 @@ async function load() {
   if (!token) { D = null; draw(); return; }
   try {
     const j = await rpc("state", { p_token: token });
-    if (!j.me || !j.me.owner) { setToken(null); D = null; } else D = j;
+    if (!j.me || !j.me.owner) { setToken(null); D = null; } else { D = j; asksReset = await rpc("admin_reset_requests", { p_token: token }).catch(() => asksReset); }
     $("net").textContent = "";
   } catch (e) { $("net").textContent = e.message; }
   draw();
@@ -82,6 +83,7 @@ async function makeLink(u) {
     const j = await rpc("admin_reset_code", { p_token: token, p_user: u.id });
     links[u.id] = new URL("./?reset=" + j.code + "#account", location.href).href;
     note = "Reset link made for " + u.name + ". Send it to them yourself. It works once and expires in 24 hours.";
+    asksReset = asksReset.filter((x) => x.userId !== u.id);
   } catch (e) { note = e.message; }
   draw();
 }
@@ -153,7 +155,7 @@ function draw() {
   const asks = all.filter((r) => r.status === "Review"), pros = people.filter((u) => u.role === "pro"), homes = people.filter((u) => u.role === "home");
   const upcoming = all.filter((r) => r.status === "Booked"), stuck = all.filter((r) => r.settleError);
   const tabs = el("div", { class: "chips" });
-  [["overview", "Overview", 0], ["refunds", "Refund requests", asks.length], ["bookings", "Bookings", all.length], ["people", "People", people.length]].forEach((t) =>
+  [["overview", "Overview", asksReset.length], ["refunds", "Refund requests", asks.length], ["bookings", "Bookings", all.length], ["people", "People", people.length]].forEach((t) =>
     tabs.append(el("button", { type: "button", class: "chip", "aria-pressed": String(tab === t[0]), text: t[1] + (t[2] ? " (" + t[2] + ")" : ""), on: { click: () => { tab = t[0]; note = ""; draw(); } } })));
   body.append(el("h1", { text: "Tradio admin" }), tabs, el("p", { class: "msg", role: "status", style: "min-height:0", text: note }));
 
@@ -165,7 +167,12 @@ function draw() {
     body.append(tot, el("p", { class: "meta", style: "margin:0", text: "Stripe test mode. No real money moves. Payouts and refunds run by themselves every 5 minutes." }),
       el("div", { class: "row" }, [btn("Run payouts and refunds now", settle, "btn alt small")]));
     body.append(el("h2", { text: "Needs your attention" }));
-    if (!asks.length && !stuck.length) body.append(el("p", { class: "empty", style: "margin:0", text: "Nothing right now." }));
+    const wantReset = asksReset.map((x) => Object.assign({ asked: x.asked }, people.find((u) => u.id === x.userId) || {})).filter((u) => u.id);
+    const linked = people.filter((u) => links[u.id] && !wantReset.some((w) => w.id === u.id));
+    if (!asks.length && !stuck.length && !wantReset.length && !linked.length) body.append(el("p", { class: "empty", style: "margin:0", text: "Nothing right now." }));
+    if (wantReset.length || linked.length) body.append(el("h2", { style: "font-size:20px", text: "Password reset requests" }),
+      el("p", { class: "meta", style: "margin:0", text: "These people tapped \u201cForgot your password?\u201d on the site. Make a link and send it to the email shown." }),
+      el("ul", { class: "list" }, wantReset.concat(linked).map((u) => { const li = personItem(u); if (u.asked) li.insertBefore(meta("Asked " + u.asked), li.children[2]); return li; })));
     if (asks.length) body.append(el("div", { class: "callout" }, [el("p", { text: asks.length + (asks.length === 1 ? " refund request is" : " refund requests are") + " waiting for your decision." }), btn("Review refund requests", () => { tab = "refunds"; draw(); }, "btn small")]));
     if (stuck.length) body.append(el("ul", { class: "list" }, stuck.map((r) => el("li", {}, [el("span", { class: "who", text: r.homeName + " with " + r.proName }), meta("Payment note: " + r.settleError)]))));
     const jobs = all.filter((r) => r.quote && r.quote.state === "Accepted");

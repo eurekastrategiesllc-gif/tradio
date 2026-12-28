@@ -24,6 +24,7 @@ let U = freshU();                       // this browser's own state. Never holds
 let D = { now: Date.now(), me: null, hasOwner: false, pros: [], bookings: [], owner: null }; // what the server says
 let skew = 0, lastSig = "", loaded = false, pending = false, tick = 0, poll = 0;
 let resetCode = "", resetDone = false;   // from a one-time reset link; never saved
+let forgot = false, forgotSent = false;
 
 /* ---------- helpers ---------- */
 const $ = (id) => document.getElementById(id);
@@ -449,6 +450,30 @@ function renderAccount() {
       el("div", {}, [btn("Cancel", () => { resetCode = ""; draw(); }, "btn alt small")]));
     return;
   }
+  if (!D.me && forgot) {
+    const role = el("select", { id: "fg-role" }, [el("option", { value: "home", text: "A homeowner" }), el("option", { value: "pro", text: "A tradesperson" })]);
+    role.value = U.si.role; role.addEventListener("change", () => { U.si.role = role.value; save(); });
+    const rl = el("label", { for: "fg-role", text: "I am" }); rl.append(role);
+    const msg = el("p", { class: "msg", role: "status" });
+    body.append(el("h1", { text: "Reset your password" }));
+    if (forgotSent) {
+      body.append(el("div", { class: "callout" }, [el("p", { text: "Request received. If that email has a Tradio account, we will send it a link to choose a new password. A person at Tradio sends these, so it can take up to a day." })]),
+        el("div", {}, [btn("Back to sign in", () => { forgot = false; forgotSent = false; draw(); }, "btn alt small")]));
+      return;
+    }
+    const form = el("form", { class: "panel", novalidate: "" }, [el("p", { class: "meta", style: "margin:0", text: "Enter the email you signed up with and we will send you a link to choose a new password." }), rl,
+      input("fg-email", "Email", U.si, "email", { type: "email", autocomplete: "email" }), el("div", { class: "row" }, [el("button", { type: "submit", class: "btn", text: "Send me a reset link" })]), msg]);
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(U.si.email).trim())) { msg.textContent = "Enter your email address."; return; }
+      if (pending) return;
+      pending = true; msg.textContent = "Working\u2026";
+      try { await rpc("request_reset", { p_email: U.si.email, p_role: U.si.role }); pending = false; forgotSent = true; draw(); }
+      catch (err) { pending = false; msg.textContent = err.message; }
+    });
+    body.append(form, el("div", {}, [btn("Back to sign in", () => { forgot = false; draw(); }, "btn alt small")]));
+    return;
+  }
   if (!D.me) {
     const role = el("select", { id: "si-role" }, [el("option", { value: "home", text: "A homeowner" }), el("option", { value: "pro", text: "A tradesperson" })]);
     role.value = U.si.role; role.addEventListener("change", () => { U.si.role = role.value; save(); });
@@ -464,7 +489,7 @@ function renderAccount() {
       catch (err) { pending = false; msg.textContent = err.message; }
     });
     body.append(el("h1", { text: "My account" }), el("p", { class: "sub", style: "margin:0", text: resetDone ? "Your password is changed. Sign in with the new one." : "Sign in to see your calls, reviews and quotes." }), form,
-      el("p", { class: "meta", style: "margin:0", text: "Forgot your password? Ask Tradio for a reset link." }),
+      el("div", {}, [btn("Forgot your password?", () => { forgot = true; forgotSent = false; draw(); }, "btn alt small")]),
       el("p", { class: "meta", style: "margin:0" }, [document.createTextNode("New homeowner? "), el("a", { href: "#book", text: "Book a call" }), document.createTextNode(" to create your account. In the trades? "), el("a", { href: "#join-as-pro", text: "Join as a pro" }), document.createTextNode(".")]));
     return;
   }
