@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en" data-brand="green">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tradio: ask a tradesperson before you pay for the repair</title>
+<meta name="description" content="Book a 20-minute video call with a Philadelphia plumber, electrician, HVAC or appliance tradesperson. Test site.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Caveat:wght@600&family=Public+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: bright and clean. White page, soft grey bands, one bold accent, and a marked-up quote as the hero image. Light theme only, by choice. */
+:root{--paper:#ffffff;--sheet:#f3f6f5;--ink:#101418;--muted:#5b6670;--rule:#dfe5e7;--pencil:#0a7d50;--steel:#0a7d50;--tape:#ffe26a;--soft:#e6f4ee;
+--display:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;--body:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--hand:"Caveat","Segoe Print",cursive;color-scheme:light}
+:root[data-brand="blue"]{--pencil:#1a5fd6;--steel:#1a5fd6;--soft:#e7effc}
+:root[data-brand="orange"]{--pencil:#d9480f;--steel:#d9480f;--soft:#fdeee6}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 17px/1.55 var(--body)}
+h1,h2,h3{font-family:var(--display);line-height:1.1;text-wrap:balance;margin:0}
+a{color:var(--steel)}
+:focus-visible{outline:3px solid var(--tape);outline-offset:2px}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+.btn{display:inline-block;font:600 16px/1.2 var(--body);padding:13px 20px;border-radius:10px;text-decoration:none;border:2px solid var(--pencil);background:var(--pencil);color:#fff;cursor:pointer}
+.btn.alt{background:var(--paper);color:var(--ink);border-color:var(--rule)}
+.panel,.offer,.card,.callout,.list>li,.totals div,.faq details,.split div,.choice,.limits,.empty{border-radius:10px}
+.btn.small{padding:9px 14px;font-size:15px}
+.sub{color:var(--muted);max-width:38em;margin:0 0 28px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.notice{background:var(--sheet);color:var(--muted);font:400 13px/1.4 var(--body);padding:7px 20px;text-align:center;border-bottom:1px solid var(--rule)}
+header.top{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between;padding:16px 0}
+.mark{font:800 28px/1 var(--display);color:var(--ink);text-decoration:none}
+.mark span{color:var(--pencil)}
+nav{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:15px}
+nav a{color:var(--ink);text-decoration:none;border-bottom:1px solid var(--rule);padding-bottom:1px}
+nav a[aria-current="page"]{border-bottom:3px solid var(--pencil);font-weight:600}
+.whoami{font-size:14px;color:var(--muted);padding:0 0 10px;min-height:1.6em}
+</style>
+<div class="notice">Test site. Tradio is a working name. No card is charged. Please use it only with people you know.</div>
+<div class="wrap">
+<header class="top">
+  <a class="mark" href="#home">Tradio<span>.</span></a>
+  <nav aria-label="Pages">
+    <a href="#home" data-nav="home" aria-current="page">Home</a>
+    <a href="#tradespeople" data-nav="tradespeople">Tradespeople</a>
+    <a href="#book" data-nav="book">Book a call</a>
+    <a href="#join-as-pro" data-nav="join-as-pro">Join as a pro</a>
+    <a href="#account" data-nav="account">My account</a>
+    <a href="#owner" data-nav="owner">Owner view</a>
+  </nav>
+</header>
+<div class="whoami" id="whoami">Not signed in</div>
+<p class="msg" id="net" role="status" style="min-height:0"></p>
+</div>
+
+<!-- ============ HOME ============ -->
+<div id="view-home">
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:40px;align-items:center;padding:16px 0 56px}
+.hero h1{font-size:clamp(38px,6.4vw,66px);font-weight:800;letter-spacing:-.02em}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 0;padding:0;list-style:none}
+.facts li{background:var(--soft);color:var(--ink);font:600 14px/1 var(--body);padding:9px 12px;border-radius:99px}
+.hero h1 em{font-style:normal;color:var(--pencil)}
+.hero p.lede{font-size:19px;color:var(--muted);max-width:34em;margin:20px 0 26px}
+.cta{display:flex;flex-wrap:wrap;gap:12px}
+.where{margin-top:18px;font-size:14px;color:var(--muted)}
+.quote{background:var(--paper);border:1px solid var(--rule);border-radius:3px;padding:22px 22px 18px;box-shadow:0 14px 34px rgba(16,20,24,.10);border-radius:12px;transform:rotate(-1.2deg);font-size:15px}
+.tag{font:600 11px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.quote h2{font-size:21px;margin:6px 0 12px}
+.quote table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.quote td{padding:9px 0;border-top:1px solid var(--rule);vertical-align:top}
+.quote td:last-child{text-align:right;white-space:nowrap;padding-left:12px}
+.quote tr.total td{border-top:2px solid var(--ink);font-weight:600;font-size:17px}
+.note{display:block;font:600 21px/1.05 var(--hand);color:var(--pencil);margin-top:2px;animation:scribble .5s ease-out both}
+.n1{animation-delay:.5s}.n2{animation-delay:1.1s}.n3{animation-delay:1.7s}.n4{animation-delay:2.3s}
+.struck{text-decoration:line-through;text-decoration-color:var(--pencil);text-decoration-thickness:2px}
+@keyframes scribble{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+@media (max-width:760px){.hero{grid-template-columns:minmax(0,1fr);gap:32px}.quote{transform:none}}
+</style>
+<main class="wrap">
+<section class="hero">
+  <div>
+    <h1>Is that repair quote fair? <em>Ask a pro.</em></h1>
+    <p class="lede">Get a Philadelphia plumber, electrician, HVAC tech or appliance tech on a 20-minute video call. Show them the quote or the problem, and know what's fair before you spend thousands.</p>
+    <div class="cta">
+      <a class="btn" href="#book">Book a call for $40</a>
+      <a class="btn alt" href="#tradespeople">Meet the tradespeople</a>
+    </div>
+    <ul class="facts"><li>20-minute video call</li><li>$40 flat</li><li>Refund if your tradesperson doesn't show</li></ul>
+  </div>
+  <div class="quote" aria-label="Example repair quote with a tradesperson's notes">
+    <span class="tag">Example quote, for illustration</span>
+    <h2>Estimate: replace water heater</h2>
+    <table>
+      <tr><td>50-gallon gas water heater<span class="note n1">Which brand? Ask.</span></td><td>$2,900</td></tr>
+      <tr><td>Labor</td><td>$1,400</td></tr>
+      <tr><td>Permit<span class="note n2">Good. Make sure they pull it.</span></td><td>$150</td></tr>
+      <tr><td>Haul away old unit</td><td>$200</td></tr>
+      <tr><td><span class="struck">Disposal fee</span><span class="note n3">Same thing twice?</span></td><td><span class="struck">$200</span></td></tr>
+      <tr class="total"><td>Total<span class="note n4">Get this in writing before work starts.</span></td><td>$4,850</td></tr>
+    </table>
+  </div>
+</section>
+</main>
+
+<style>
+.band{background:var(--sheet);border-block:1px solid var(--rule);padding:52px 0}
+.plain{padding:52px 0}
+.band h2,.plain h2{font-size:clamp(28px,4vw,40px);margin-bottom:8px}
+.offers{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}
+.offer{border:1px solid var(--rule);border-left:5px solid var(--steel);padding:20px;background:var(--paper)}
+.offer h3{font-size:23px;margin-bottom:6px}
+.offer p{margin:0 0 12px;color:var(--muted)}
+.price{font:700 30px/1 var(--display);font-variant-numeric:tabular-nums}
+.price small{font:400 14px/1.3 var(--body);color:var(--muted);margin-left:6px}
+</style>
+<section class="band">
+<div class="wrap">
+  <h2>Pick the call you need</h2>
+  <p class="sub">Either way, you get 20 minutes with someone who has done this work for years.</p>
+  <div class="offers">
+    <div class="offer">
+      <h3>Quote check</h3>
+      <p>Already have an estimate? A tradesperson reads every line with you, flags anything odd, and tells you what to ask the contractor.</p>
+      <div class="price">$40<small>proposed launch price</small></div>
+    </div>
+    <div class="offer">
+      <h3>Problem call</h3>
+      <p>Not sure what's wrong? Point your phone at it. You'll hear what it probably is, whether you can fix it yourself, and what a repair should involve.</p>
+      <div class="price">$40<small>proposed launch price</small></div>
+    </div>
+  </div>
+</div>
+</section>
+
+<style>
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:24px;counter-reset:s}
+.steps li{counter-increment:s;border-top:3px solid var(--pencil);padding-top:14px}
+.steps li::before{content:counter(s);font:700 44px/1 var(--display);color:var(--pencil);display:block;margin-bottom:8px}
+.steps h3{font-size:21px;margin-bottom:6px}
+.steps p{margin:0;color:var(--muted)}
+</style>
+<section class="plain">
+<div class="wrap">
+  <h2>Four steps, about five minutes to book</h2>
+  <p class="sub">No app to install. Everything happens on this site.</p>
+  <ol class="steps">
+    <li><h3>Tell us what's going on</h3><p>Pick the trade and describe the problem in a sentence or two.</p></li>
+    <li><h3>Pick a person and a time</h3><p>Read their profile and reviews, and choose a slot that suits you.</p></li>
+    <li><h3>Get on the call</h3><p>The video runs right here on Tradio. Walk them through it on camera.</p></li>
+    <li><h3>Hire them, or don't</h3><p>After the call you can ask that tradesperson for a written quote. Asking is free and it's your choice.</p></li>
+  </ol>
+</div>
+</section>
+
+<style>
+.why{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:20px}
+.why div{background:var(--paper);border:1px solid var(--rule);border-radius:10px;padding:18px}
+.why h3{font-size:21px;margin-bottom:6px}
+.why p{margin:0;color:var(--muted)}
+.hand{font:600 30px/1.1 var(--hand);color:var(--pencil);margin:0 0 20px}
+</style>
+<section class="band">
+<div class="wrap">
+  <h2>Why homeowners use Tradio</h2>
+  <p class="hand">A quote tells you the price. It doesn't tell you if the price is fair.</p>
+  <div class="why">
+    <div><h3>No sales pitch</h3><p>You've paid for advice, so that's what you get. Nobody is standing in your kitchen pushing an upgrade.</p></div>
+    <div><h3>No spam calls</h3><p>Your number stays private. A tradesperson can contact you only if you ask them for a quote.</p></div>
+    <div><h3>$40, flat</h3><p>One price for the call. Asking for a quote afterward costs nothing.</p></div>
+    <div><h3>Reviews you can trust</h3><p>Only homeowners who finished a call can leave a rating.</p></div>
+  </div>
+</div>
+</section>
+
+<style>
+.trades{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.trade{padding:20px;border-radius:10px;background:var(--sheet)}
+.trade h3{font-size:22px;margin-bottom:8px}
+.trade ul{margin:0;padding-left:18px;color:var(--muted)}
+.limits{margin-top:24px;border-left:5px solid var(--pencil);padding:14px 18px;background:var(--sheet)}
+.limits strong{display:block;font-family:var(--display);font-size:19px;margin-bottom:4px}
+</style>
+<section class="plain">
+<div class="wrap">
+  <h2>Four trades at launch</h2>
+  <p class="sub">The things people call about most.</p>
+  <div class="trades">
+    <div class="trade"><h3>Plumbing</h3><ul><li>Water heater quotes</li><li>Leaks and slow drains</li><li>Sewer line estimates</li></ul></div>
+    <div class="trade"><h3>Heating and cooling</h3><ul><li>Repair or replace?</li><li>Furnace won't start</li><li>System replacement quotes</li></ul></div>
+    <div class="trade"><h3>Electrical</h3><ul><li>Tripping breakers</li><li>Rewiring and panel quotes</li><li>Dead outlets</li></ul></div>
+    <div class="trade"><h3>Appliances</h3><ul><li>Worth fixing or not?</li><li>Washer and dryer faults</li><li>Fridge not cooling</li></ul></div>
+  </div>
+  <div class="limits"><strong>What nobody will talk you through on a call</strong>Gas line work and work inside an electrical panel. If your problem is one of those, your tradesperson will say so and explain what a licensed pro should do on site.</div>
+</div>
+</section>
+
+<style>
+.faq{display:grid;gap:10px;max-width:760px}
+.faq details{background:var(--paper);border:1px solid var(--rule);padding:14px 16px}
+.faq summary{font:700 19px/1.25 var(--display);cursor:pointer}
+.faq p{margin:10px 0 0;color:var(--muted)}
+.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;margin-top:36px}
+.split div{border:1px solid var(--rule);padding:22px;background:var(--paper)}
+.split h3{font-size:24px;margin-bottom:8px}
+.split p{margin:0 0 16px;color:var(--muted)}
+</style>
+<section class="band">
+<div class="wrap">
+  <h2>Questions people ask</h2>
+  <div class="faq" style="margin-top:20px">
+    <details><summary>Is the tradesperson trying to sell me something?</summary><p>The call is advice you have already paid for. They can quote the job only if you ask them to after the call.</p></details>
+    <details><summary>Who are the tradespeople?</summary><p>Working and retired plumbers, electricians, HVAC techs and appliance techs from the Philadelphia area. Each one applies with their license or certification, which is checked automatically.</p></details>
+    <details><summary>What if the call wasn't useful, or someone doesn't show?</summary><p>After the call we ask if you were satisfied. If you weren't, you can request a refund and Tradio reviews it. If your tradesperson never joins, you are refunded automatically. If you miss the call yourself, it is not refunded.</p></details>
+    <details><summary>Do I need to install anything?</summary><p>No. You get a link, and the call opens in your phone's browser.</p></details>
+  </div>
+  <div class="split">
+    <div><h3>Got a quote or a problem?</h3><p>Book a 20-minute call for $40.</p><a class="btn" href="#book">Book a call</a></div>
+    <div><h3>In the trades?</h3><p>Earn $30 a call from your phone, working or retired.</p><a class="btn alt" href="#join-as-pro">Join as a pro</a></div>
+  </div>
+</div>
+</section>
+</div>
+
+<!-- ============ SHARED APP STYLES ============ -->
+<style>
+.flow{padding:12px 0 60px}
+.flow h1{font-size:clamp(30px,5vw,44px);margin-bottom:6px}
+.flow h2{font-size:25px}
+.progress{display:flex;gap:6px;margin:18px 0 24px;padding:0;list-style:none}
+.progress li{flex:1;height:6px;background:var(--rule);border-radius:3px}
+.progress li.done{background:var(--pencil)}
+.panel{background:var(--sheet);border:1px solid var(--rule);padding:22px;display:grid;gap:18px}
+.stack{display:grid;gap:18px}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.choice{font:600 16px/1.3 var(--body);text-align:left;padding:14px;border:2px solid var(--rule);border-radius:4px;background:var(--paper);color:var(--ink);cursor:pointer;display:grid;gap:3px;align-content:start}
+.choice small{font-weight:400;color:var(--muted);font-size:14px}
+.choice[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 5px 0 0 var(--pencil)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:600 14px/1 var(--body);padding:9px 13px;border-radius:99px;border:2px solid var(--rule);background:var(--sheet);color:var(--ink);cursor:pointer}
+.chip[aria-pressed="true"]{border-color:var(--ink);background:var(--ink);color:var(--paper)}
+label{display:grid;gap:5px;font:600 14px/1.3 var(--body)}
+input,select,textarea{font:400 16px/1.3 var(--body);padding:11px 12px;border:1px solid var(--muted);border-radius:3px;background:var(--paper);color:var(--ink);width:100%}
+textarea{min-height:84px;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.msg{font:600 15px/1.4 var(--body);color:var(--pencil);margin:0;min-height:1.4em}
+.summary{margin:0;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 16px}
+.summary dt{color:var(--muted)}
+.summary dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.callout{border-left:5px solid var(--steel);background:var(--paper);padding:14px 18px;display:grid;gap:10px;justify-items:start}
+.callout p{margin:0}
+.callout label,.callout textarea,.callout input{justify-self:stretch}
+.list{display:grid;gap:12px;margin:0 0 32px;padding:0;list-style:none}
+.list>li{background:var(--sheet);border:1px solid var(--rule);border-left:5px solid var(--steel);padding:14px 16px;display:grid;gap:8px}
+.who{font:700 19px/1.2 var(--display)}
+.meta{color:var(--muted);font-size:15px;overflow-wrap:anywhere}
+.pill{display:inline-block;font:600 12px/1 var(--body);padding:5px 8px;border-radius:99px;border:1px solid var(--ink);margin:0 6px 4px 0}
+.pill.hot{background:var(--pencil);border-color:var(--pencil);color:var(--sheet)}
+.empty{color:var(--muted);border:1px dashed var(--rule);padding:16px;margin:0 0 32px}
+.stars{display:flex;gap:4px}
+.star{font-size:30px;line-height:1;background:none;border:0;padding:2px;cursor:pointer;color:var(--rule)}
+.star[aria-pressed="true"]{color:var(--pencil)}
+.rated{color:var(--pencil);letter-spacing:2px}
+.totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:0 0 28px}
+.totals div{background:var(--sheet);border:1px solid var(--rule);padding:14px}
+.totals b{display:block;font:700 28px/1.05 var(--display);font-variant-numeric:tabular-nums;margin-bottom:4px}
+.totals b.words{font-size:17px;line-height:1.25}
+.totals span{color:var(--muted);font-size:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:18px 0 0}
+.card{text-align:left;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--rule);border-top:5px solid var(--steel);box-shadow:0 4px 14px rgba(16,20,24,.05);padding:16px;display:grid;gap:4px;cursor:pointer;align-content:start}
+.card .who{font-size:23px}
+.prof{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:start;margin-top:20px}
+.prof section{border-top:1px solid var(--rule);padding:16px 0 22px}
+.prof section h2{font-size:21px;margin-bottom:8px}
+.prof p,.prof ul{margin:0;color:var(--muted)}
+.prof ul{padding-left:18px}
+.review{border-top:1px solid var(--rule);padding:10px 0}
+@media (max-width:760px){.prof{grid-template-columns:minmax(0,1fr)}}
+.room{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{aspect-ratio:4/3;background:var(--ink);color:var(--paper);display:grid;place-items:center;text-align:center;padding:12px;border-radius:4px;font:600 15px/1.3 var(--body)}
+.tile.off{background:var(--rule);color:var(--ink)}
+.tile b{display:block;font:700 22px/1.1 var(--display)}
+.clock{font:700 44px/1 var(--display);font-variant-numeric:tabular-nums;margin:0}
+.pros{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:start}
+.perks{margin:0 0 8px;padding:0;list-style:none;display:grid;gap:14px}
+.perks li{border-top:1px solid var(--rule);padding-top:12px}
+.perks b{font-family:var(--display);font-size:19px;display:block}
+.perks span{color:var(--muted)}
+.pull{font:600 32px/1.1 var(--hand);color:var(--pencil);margin:14px 0 22px}
+@media (max-width:760px){.pros{grid-template-columns:minmax(0,1fr);gap:28px}}
+.terms{max-width:42em;display:grid;gap:8px}
+.terms h2{font-size:20px;margin-top:14px}
+.terms p{margin:0;color:var(--muted)}
+label.check{display:flex;gap:10px;align-items:flex-start;font-weight:400;font-size:15px}
+label.check input{width:22px;height:22px;flex:none;margin:0;padding:0}
+.swatch{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:6px;vertical-align:-2px;border:1px solid var(--ink)}
+footer{padding:28px 0 40px;font-size:14px;color:var(--muted);display:grid;gap:14px}
+</style>
+
+<main id="view-tradespeople" class="wrap flow" hidden>
+  <h1>Tradespeople</h1>
+  <p class="sub" style="margin-bottom:16px">Tap a profile to read more and see open times.</p>
+  <div class="chips" id="pros-filter"></div>
+  <div class="cards" id="pros-list"></div>
+</main>
+
+<main id="view-profile" class="wrap flow" hidden><div id="profile-body"></div></main>
+
+<main id="view-book" class="wrap flow" hidden>
+  <h1>Book a call</h1>
+  <p class="sub" style="margin-bottom:0">This is a test site, so no payment is taken.</p>
+  <ol class="progress" id="progress" aria-hidden="true"><li></li><li></li><li></li><li></li></ol>
+  <div class="panel" id="book-body"></div>
+</main>
+
+<main id="view-call" class="wrap flow" hidden><div id="call-body" class="stack"></div></main>
+
+<main id="view-join-as-pro" class="wrap flow" hidden>
+  <div class="pros">
+    <div>
+      <h1>Get paid for what you know</h1>
+      <p class="pull">No crawlspaces. No ladders. No truck.</p>
+      <p class="sub">Tradio is for plumbers, electricians, HVAC techs and appliance techs in the Philadelphia area. Working or retired, homeowners need your read on their problem.</p>
+      <ul class="perks">
+        <li><b>$30 for a 20-minute call</b><span>Paid automatically once the homeowner confirms they were satisfied.</span></li>
+        <li><b>Working? Fill the gaps in your week</b><span>Take calls between jobs, in the evening, or on a rain day.</span></li>
+        <li><b>Retired? Keep earning from your experience</b><span>Calls are on video, from your kitchen table.</span></li>
+        <li><b>Calls can turn into jobs</b><span>If the homeowner asks you for a quote after the call, the job is yours to bid.</span></li>
+      </ul>
+    </div>
+    <form class="panel" id="pro-form" novalidate>
+      <h2>Apply to join</h2>
+      <label for="a-name">Your name<input id="a-name" data-k="name" autocomplete="name"></label>
+      <label for="a-email">Email<input id="a-email" data-k="email" type="email" autocomplete="email"></label>
+      <label for="a-pass">Choose a password, at least 8 characters<input id="a-pass" type="password" autocomplete="new-password"></label>
+      <label for="a-phone">Phone<input id="a-phone" data-k="phone" type="tel" autocomplete="tel"></label>
+      <label for="a-trade">Your trade
+        <select id="a-trade" data-k="trade"><option>Plumbing</option><option>Heating and cooling</option><option>Electrical</option><option>Appliances</option></select></label>
+      <label for="a-status">Are you working or retired?
+        <select id="a-status" data-k="status"><option>Working</option><option>Retired</option></select></label>
+      <label for="a-years">Years in the trade<input id="a-years" data-k="years" inputmode="numeric"></label>
+      <label for="a-lic">License or certification<input id="a-lic" data-k="lic" placeholder="PA master plumber, EPA 608, and so on"></label>
+      <label for="a-area">Neighborhood or town<input id="a-area" data-k="area" placeholder="South Philadelphia"></label>
+      <label for="a-bio">A few lines about your experience<textarea id="a-bio" data-k="bio"></textarea></label>
+      <label class="check" for="a-agree"><input id="a-agree" type="checkbox"><span>I agree to the <a href="#terms">Tradio terms</a>, including that I am independent and my profile is accurate.</span></label>
+      <button class="btn" type="submit">Send application</button>
+      <p class="msg" id="pro-msg" role="status"></p>
+    </form>
+  </div>
+</main>
+
+<main id="view-terms" class="wrap flow" hidden>
+  <h1>Tradio terms</h1>
+  <p class="sub">Everyone agrees to these when they sign up. This is a draft and has not been reviewed by a lawyer.</p>
+  <div class="terms">
+    <h2>1. What Tradio is</h2>
+    <p>Tradio is a marketplace that connects homeowners with independent tradespeople for paid video calls. Tradio does not employ the tradespeople, does not do repair work, and is not a party to any job agreed between a homeowner and a tradesperson.</p>
+    <h2>2. Advice is information only</h2>
+    <p>What a tradesperson says on a call is their own opinion, based on what they can see and hear on video. It is not an inspection, a guarantee, or a substitute for a licensed professional on site. Tradio is not responsible for advice that turns out to be wrong or incomplete, or for anything a homeowner does or doesn't do because of it.</p>
+    <h2>3. Effort and conduct</h2>
+    <p>Tradio is not responsible for the effort, preparation, behavior or punctuality of either the homeowner or the tradesperson.</p>
+    <h2>4. Safety</h2>
+    <p>Tradespeople will not guide gas line work or work inside an electrical panel over video. If you smell gas or face any emergency, leave and call 911 or your utility. Do not wait for a call.</p>
+    <h2>5. Missed calls</h2>
+    <p>If the call record confirms the tradesperson did not join, the homeowner is refunded automatically. If the homeowner does not join the call, the call is not refunded and the tradesperson is paid for the time they set aside.</p>
+    <h2>6. Refunds</h2>
+    <p>A homeowner who was not satisfied can request a refund after the call. Tradio reviews every such request and decides whether to refund. Apart from a confirmed tradesperson no-show, refunds are not automatic.</p>
+    <h2>7. Quotes and jobs after the call</h2>
+    <p>A homeowner may ask the tradesperson for a quote. Any quote, job, price, warranty or dispute that follows is between the homeowner and the tradesperson. Tradio is not responsible for that work.</p>
+    <h2>8. Tradespeople</h2>
+    <p>Tradespeople are independent and not employees of Tradio. Each one confirms that the experience, licenses and certifications on their profile are true and current, and is responsible for their own taxes and insurance.</p>
+    <h2>9. Reviews</h2>
+    <p>Only a homeowner who completed a call can review that tradesperson. Reviews must be honest and about the call.</p>
+  </div>
+</main>
+
+<main id="view-account" class="wrap flow" hidden><div id="acct-body" class="stack"></div></main>
+
+<main id="view-owner" class="wrap flow" hidden>
+  <h1>Owner view</h1>
+  <p class="sub">Only the owner can see this page. Bookings, calls and payouts run by themselves. The one thing that waits for you is a refund request from a homeowner who wasn't satisfied.</p>
+  <div id="owner-body"></div>
+</main>
+
+<footer class="wrap">
+  <div>
+    <div style="margin-bottom:8px;font-weight:600;color:var(--ink)">Try a brand color</div>
+    <div class="chips" id="brand-chips"></div>
+  </div>
+  <div><a href="#terms">Tradio terms (draft)</a></div>
+  <div>Tradio is a working name for a service planned for Philadelphia, PA. Prices and rules are proposals. The quote on the home page is an illustration. This is a test site: please do not enter anything sensitive.</div>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
