@@ -23,6 +23,7 @@ const freshU = () => ({ v: 1, token: null, brand: "green", viewPro: "", callId: 
 let U = freshU();                       // this browser's own state. Never holds a password.
 let D = { now: Date.now(), me: null, hasOwner: false, pros: [], bookings: [], owner: null }; // what the server says
 let skew = 0, lastSig = "", loaded = false, pending = false, tick = 0, poll = 0;
+let resetCode = "", resetDone = false;   // from a one-time reset link; never saved
 
 /* ---------- helpers ---------- */
 const $ = (id) => document.getElementById(id);
@@ -432,6 +433,22 @@ $("pro-form").addEventListener("submit", async (e) => {
 function renderAccount() {
   const body = $("acct-body");
   body.textContent = "";
+  if (resetCode) {
+    const p1 = passField("rs-pass", "New password, at least 8 characters", "new-password"), p2 = passField("rs-pass2", "Type it again", "new-password"), msg = el("p", { class: "msg", role: "status" });
+    const form = el("form", { class: "panel", novalidate: "" }, [p1, p2, el("div", { class: "row" }, [el("button", { type: "submit", class: "btn", text: "Save new password" })]), msg]);
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const a1 = p1.querySelector("input").value, a2 = p2.querySelector("input").value;
+      if (a1 !== a2) { msg.textContent = "The two passwords don't match."; return; }
+      if (pending) return;
+      pending = true; msg.textContent = "Working\u2026";
+      try { const j = await rpc("reset_password", { p_code: resetCode, p_pass: a1 }); resetCode = ""; resetDone = true; U.si = { email: j.email || "", role: j.role || "home" }; pending = false; draw(); }
+      catch (err) { pending = false; msg.textContent = err.message; }
+    });
+    body.append(el("h1", { text: "Choose a new password" }), el("p", { class: "sub", style: "margin:0", text: "This link works once and expires 24 hours after it was made." }), form,
+      el("div", {}, [btn("Cancel", () => { resetCode = ""; draw(); }, "btn alt small")]));
+    return;
+  }
   if (!D.me) {
     const role = el("select", { id: "si-role" }, [el("option", { value: "home", text: "A homeowner" }), el("option", { value: "pro", text: "A tradesperson" })]);
     role.value = U.si.role; role.addEventListener("change", () => { U.si.role = role.value; save(); });
@@ -446,7 +463,8 @@ function renderAccount() {
       try { const res = await rpc("signin", { p_email: U.si.email, p_pass: pf.querySelector("input").value, p_role: U.si.role }); U.token = res.token; U.tab = "calls"; save(); pending = false; await refresh(true); }
       catch (err) { pending = false; msg.textContent = err.message; }
     });
-    body.append(el("h1", { text: "My account" }), el("p", { class: "sub", style: "margin:0", text: "Sign in to see your calls, reviews and quotes." }), form,
+    body.append(el("h1", { text: "My account" }), el("p", { class: "sub", style: "margin:0", text: resetDone ? "Your password is changed. Sign in with the new one." : "Sign in to see your calls, reviews and quotes." }), form,
+      el("p", { class: "meta", style: "margin:0", text: "Forgot your password? Ask Tradio for a reset link." }),
       el("p", { class: "meta", style: "margin:0" }, [document.createTextNode("New homeowner? "), el("a", { href: "#book", text: "Book a call" }), document.createTextNode(" to create your account. In the trades? "), el("a", { href: "#join-as-pro", text: "Join as a pro" }), document.createTextNode(".")]));
     return;
   }
@@ -473,7 +491,7 @@ function homeAccount(body, out) {
           btn("Request a refund", async () => { if (await act("request_refund", { p_id: r.id, p_reason: d.reason }, msg)) { delete U.rf[r.id]; save(); } }, "btn alt small")]));
       }
       if (r.status === "Review") li.append(el("span", { class: "meta", text: "You asked for a refund. Tradio is reviewing it." }));
-      if (r.status === "Refunded") li.append(el("span", { class: "meta", text: r.why === "pro-noshow" ? name + " did not join. You are refunded $" + PRICE + " automatically." : "Refund of $" + PRICE + " approved." }), r.paid ? el("span", { class: "meta", text: r.refundSent ? "The refund has been sent to your card." : "The refund is being sent to your card." }) : null);
+      if (r.status === "Refunded") li.append(el("span", { class: "meta", text: r.why === "pro-noshow" ? name + " did not join. You are refunded $" + PRICE + " automatically." : r.why === "account-closed" ? "This call was cancelled by Tradio." : "Refund of $" + PRICE + " approved." }), r.paid ? el("span", { class: "meta", text: r.refundSent ? "The refund has been sent to your card." : "The refund is being sent to your card." }) : null);
       if (r.status === "Completed" && r.why === "home-noshow") li.append(el("span", { class: "meta", text: "You did not join this call. Under the terms, a missed call is not refunded." }));
       if (r.status === "Completed" && r.denied) li.append(el("span", { class: "meta", text: "Your refund request was reviewed and not approved." }));
       if (r.status === "Completed" && r.why !== "home-noshow") { li.append(rateBlock(r, msg)); li.append(quoteBlockHome(r, msg)); }
@@ -543,7 +561,7 @@ function proAccount(body, out) {
       if (r.status === "Awaiting") li.append(el("span", { class: "meta", text: "Call done. You are paid when the homeowner confirms, or automatically after 24 hours." }));
       if (r.status === "Completed") li.append(el("span", { class: "meta", text: (r.why === "home-noshow" ? "The homeowner did not join" : "Call length " + dur(r.callSecs)) + " \u00b7 you earn $" + PAYOUT + (r.payout ? " \u00b7 sent to your Stripe account" : r.paid ? " \u00b7 payout on its way" : "") }));
       if (r.status === "Review") li.append(el("span", { class: "meta", text: "The homeowner asked for a refund. Tradio is reviewing it. You are paid if it is not approved." }));
-      if (r.status === "Refunded") li.append(el("span", { class: "meta", text: r.why === "pro-noshow" ? "You did not join this call. The homeowner was refunded automatically and it is not paid." : "Tradio approved a refund for this call, so it is not paid." }));
+      if (r.status === "Refunded") li.append(el("span", { class: "meta", text: r.why === "pro-noshow" ? "You did not join this call. The homeowner was refunded automatically and it is not paid." : r.why === "account-closed" ? "This call was cancelled by Tradio." : "Tradio approved a refund for this call, so it is not paid." }));
       if (r.quoteAsked && !r.quote) {
         const d = U.qd[r.id] || (U.qd[r.id] = { amount: "", note: "" });
         li.append(el("div", { class: "callout" }, [el("p", { text: first(r.homeName) + " asked you for a quote." }), input("qa-" + r.id, "Your price for the job, in dollars", d, "amount", { inputmode: "decimal" }), input("qn-" + r.id, "What's included", d, "note", {}, true),
@@ -596,7 +614,11 @@ function drawBrand() {
   fillProForm(); drawBrand(); draw();
   const q = new URLSearchParams(location.search);
   const clean = () => { try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) { /* keep the address as it is */ } };
-  if (q.get("paid")) {
+  if (q.get("reset")) {
+    resetCode = q.get("reset"); U.token = null; save(); clean();
+    if (current() === "account") draw(); else location.hash = "account";
+    refresh(true);
+  } else if (q.get("paid")) {
     const bid = q.get("paid");
     $("net").textContent = "Confirming your payment\u2026";
     pay("confirm", { booking_id: bid }).then((j) => { $("net").textContent = j.paid ? "" : "Stripe hasn't confirmed the payment yet. Tap Refresh in a moment."; if (j.paid) U.b = Object.assign(blankB(), { step: 4, last: bid }); })

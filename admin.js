@@ -6,6 +6,8 @@ const PUB = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZi
 const PRICE = 40, PAYOUT = 30, KEEP = PRICE - PAYOUT;
 const KEY = "tradio-admin-v1";
 let token = null, D = null, tab = "overview", note = "";
+const links = {};          // one-time reset links made in this visit, by account id
+let confirmClose = "";     // account id waiting for a second tap
 try { token = localStorage.getItem(KEY); } catch (e) { /* no storage: sign in each visit */ }
 
 const $ = (id) => document.getElementById(id);
@@ -74,6 +76,44 @@ async function decide(r, approve) {
   await load();
 }
 
+async function makeLink(u) {
+  note = "Working\u2026"; draw();
+  try {
+    const j = await rpc("admin_reset_code", { p_token: token, p_user: u.id });
+    links[u.id] = new URL("./?reset=" + j.code + "#account", location.href).href;
+    note = "Reset link made for " + u.name + ". Send it to them yourself. It works once and expires in 24 hours.";
+  } catch (e) { note = e.message; }
+  draw();
+}
+async function setClosed(u, closed) {
+  confirmClose = ""; note = "Working\u2026"; draw();
+  try {
+    await rpc("admin_close_account", { p_token: token, p_user: u.id, p_closed: closed });
+    note = closed ? u.name + "'s account is closed. Any upcoming calls were cancelled and paid ones are being refunded." : u.name + "'s account is open again.";
+    if (closed) await pay("settle").catch(() => {});
+  } catch (e) { note = e.message; }
+  await load();
+}
+function personItem(u) {
+  const li = el("li", {}, [el("span", { class: "who", text: u.name }),
+    el("div", {}, [pill(u.role === "pro" ? "Tradesperson" : "Homeowner"), u.owner ? pill("Admin", true) : null, u.closed ? pill("Account closed", true) : null, u.trade ? pill(u.trade) : null, u.status ? pill(u.status) : null, u.role === "pro" ? pill(u.verified ? "Verified by Stripe" : "Not verified yet", !!u.verified) : null]),
+    meta([u.email, u.phone, u.years ? u.years + " years" : "", u.cred, u.area, "joined " + u.joined].filter(Boolean).join(" \u00b7 "))]);
+  if (links[u.id]) {
+    const box = el("input", { id: "link-" + u.id, readonly: "", "aria-label": "Reset link for " + u.name }); box.value = links[u.id];
+    const copied = el("span", { class: "meta" });
+    li.append(el("div", { class: "callout" }, [el("p", { text: "One-time reset link. Anyone with this link can set the password, so send it only to " + u.name + "." }), box,
+      el("div", { class: "row" }, [btn("Copy link", async () => { try { await navigator.clipboard.writeText(links[u.id]); copied.textContent = "Copied."; } catch (e) { box.select(); copied.textContent = "Select the link and copy it."; } }, "btn small"), copied])]));
+  }
+  const row = el("div", { class: "row" }, [btn(links[u.id] ? "Make a new reset link" : "Make a password reset link", () => makeLink(u), "btn alt small")]);
+  if (!u.owner) {
+    if (u.closed) row.append(btn("Reopen account", () => setClosed(u, false), "btn alt small"));
+    else if (confirmClose === u.id) row.append(btn("Tap again to close " + u.name + "'s account", () => setClosed(u, true), "btn small"), btn("Keep it open", () => { confirmClose = ""; draw(); }, "btn alt small"));
+    else row.append(btn("Close account", () => { confirmClose = u.id; draw(); }, "btn alt small"));
+  }
+  li.append(row);
+  return li;
+}
+
 function bookingItem(r) {
   return el("li", {}, [el("span", { class: "who", text: r.homeName + " with " + r.proName }), el("div", {}, [statusPill(r), pill(r.kind), pill(r.trade)]),
     meta(fmtSlot(r.slot) + " \u00b7 " + r.homeContact), r.what && r.what.trim() ? meta(r.what.trim()) : null,
@@ -81,6 +121,7 @@ function bookingItem(r) {
     r.callSecs ? meta("Call length " + dur(r.callSecs) + (r.video ? " \u00b7 video connected" : " \u00b7 video did not connect") + (r.auto ? " \u00b7 completed after 24 hours with no answer" : "")) : null,
     r.why === "pro-noshow" ? meta("The tradesperson did not join. Refunded automatically.") : null,
     r.why === "home-noshow" ? meta("The homeowner did not join. Not refunded.") : null,
+    r.why === "account-closed" ? meta("Cancelled because an account on this call was closed.") : null,
     r.denied ? meta("You denied a refund request on this call.") : null,
     r.status === "Refunded" && r.why === "unsatisfied" ? meta("You approved a refund on this call.") : null,
     r.rating ? meta("Review: " + starText(r.rating) + (r.review ? " " + r.review : "")) : null,
@@ -140,9 +181,7 @@ function draw() {
     else body.append(el("ul", { class: "list" }, all.map(bookingItem)));
   } else {
     if (!people.length) body.append(el("p", { class: "empty", style: "margin:0", text: "Nobody has signed up yet." }));
-    else body.append(el("ul", { class: "list" }, people.map((u) => el("li", {}, [el("span", { class: "who", text: u.name }),
-      el("div", {}, [pill(u.role === "pro" ? "Tradesperson" : "Homeowner"), u.trade ? pill(u.trade) : null, u.status ? pill(u.status) : null, u.role === "pro" ? pill(u.verified ? "Verified by Stripe" : "Not verified yet", !!u.verified) : null]),
-      meta([u.email, u.phone, u.years ? u.years + " years" : "", u.cred, u.area, "joined " + u.joined].filter(Boolean).join(" \u00b7 "))]))));
+    else body.append(el("p", { class: "sub", style: "margin:0", text: "Closing an account blocks sign-in and hides the profile. Records are kept for payments and taxes, and you can reopen it." }), el("ul", { class: "list" }, people.map(personItem)));
   }
 }
 
