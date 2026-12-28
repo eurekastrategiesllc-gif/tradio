@@ -206,8 +206,8 @@ function liveStop() {
 }
 
 /* ---------- routing ---------- */
-const VIEWS = ["home", "tradespeople", "profile", "book", "call", "join-as-pro", "account", "owner", "terms"];
-const RENDER = { tradespeople: renderPros, profile: renderProfile, book: renderBook, call: renderCall, account: renderAccount, owner: renderOwner };
+const VIEWS = ["home", "tradespeople", "profile", "book", "call", "join-as-pro", "account", "terms"];
+const RENDER = { tradespeople: renderPros, profile: renderProfile, book: renderBook, call: renderCall, account: renderAccount };
 function current() { const h = location.hash.replace("#", ""); return VIEWS.includes(h) ? h : "home"; }
 function draw() {
   clearInterval(tick); clearInterval(poll);
@@ -271,7 +271,7 @@ function choice(label, note, pressed, onPick) {
 }
 function summary(kind, trade, proName, slot, what) {
   const dl = el("dl", { class: "summary" });
-  const rows = [["Call", kind + ", " + trade.toLowerCase()], ["With", proName], ["When", fmtSlot(slot)], ["Price", "$" + PRICE + " (test payment)"]];
+  const rows = [["Call", kind + ", " + trade.toLowerCase()], ["With", proName], ["When", fmtSlot(slot)], ["Price", "$" + PRICE]];
   if (what && what.trim()) rows.push(["Problem", what.trim()]);
   rows.forEach((x) => dl.append(el("dt", { text: x[0] }), el("dd", { text: x[1] })));
   return dl;
@@ -326,7 +326,7 @@ function renderBook() {
         agreeBox("s-agree", U.sign, "I agree to the Tradio terms. Advice on a call is information only, and a call I miss is not refunded."));
       if (isPro()) body.append(el("p", { class: "meta", style: "margin:0", text: "You are signed in as a tradesperson. Booking creates a separate homeowner account and switches you to it." }));
     }
-    body.append(summary(b.kind, b.trade, p.name, b.slot, b.what), el("div", { class: "callout" }, [el("p", { text: "Next you pay $" + PRICE + " on Stripe's secure page. Tradio holds it until the call is done. This is a test, so use card 4242 4242 4242 4242 with any future date and any 3 digits." })]),
+    body.append(summary(b.kind, b.trade, p.name, b.slot, b.what), el("div", { class: "callout" }, [el("p", { text: "Next you pay $" + PRICE + " on Stripe's secure page. Tradio holds it until the call is done." })]),
       el("div", { class: "row" }, [btn("Back", () => step(2), "btn alt"),
         btn("Continue to payment", async () => {
           if (pending) return;
@@ -579,60 +579,6 @@ function proAccount(body, out) {
     if (!rs.length) body.append(el("p", { class: "empty", text: "No reviews yet." }));
     else body.append(el("ul", { class: "list" }, rs.map((r) => el("li", {}, [el("span", { class: "rated", text: starText(r.rating) }), r.review ? el("span", { text: r.review }) : null, el("span", { class: "meta", text: r.by + " \u00b7 " + r.kind })]))));
   }
-}
-
-/* ---------- owner ---------- */
-function renderOwner() {
-  const body = $("owner-body");
-  body.textContent = "";
-  const msg = el("p", { class: "msg", role: "status" });
-  if (!D.me) { body.append(el("p", { class: "empty", text: loaded ? "Sign in first, then come back to this page." : "Loading\u2026" }), el("div", {}, [el("a", { class: "btn", href: "#account", text: "Sign in" })])); return; }
-  if (!D.me.owner) {
-    if (D.hasOwner) { body.append(el("p", { class: "empty", text: "This page is only for the owner of Tradio." })); return; }
-    body.append(el("div", { class: "panel" }, [el("h2", { text: "Claim the owner's seat" }),
-      el("p", { class: "sub", style: "margin:0", text: "Nobody owns this site yet. The first account to claim it becomes the owner and is the only one who can open this page afterward. You are signed in as " + D.me.name + " (" + D.me.email + ")." }),
-      el("div", { class: "row" }, [btn("Make this account the owner", () => act("claim_owner", {}, msg))]), msg]));
-    return;
-  }
-  const all = D.owner.bookings, people = D.owner.people;
-  const done = all.filter((r) => r.status === "Completed").length, refunded = all.filter((r) => r.status === "Refunded").length, asks = all.filter((r) => r.status === "Review");
-  const tot = el("div", { class: "totals" });
-  [[String(all.length), "Calls booked"], [String(done), "Completed"], ["$" + done * PAYOUT, "Owed to tradespeople"], ["$" + done * KEEP, "Tradio keeps, before card fees"], [String(refunded), "Refunded"], [String(asks.length), "Refund requests waiting"]]
-    .forEach((t) => tot.append(el("div", {}, [el("b", { text: t[0] }), el("span", { text: t[1] })])));
-  body.append(tot, el("p", { class: "meta", style: "margin:0 0 12px", text: "Stripe test mode. No real money moves. Payouts and refunds run by themselves every few minutes." }),
-    el("div", { class: "row", style: "margin-bottom:24px" }, [btn("Run payouts and refunds now", async () => {
-      msg.textContent = "Working\u2026";
-      try { const j = await pay("settle"); await refresh(true); $("net").textContent = "Done. Payments confirmed: " + j.confirmed + ". Payouts sent: " + j.paidOut + ". Refunds sent: " + j.refunded + ". Waiting on tradesperson setup: " + j.waiting + ". Errors: " + j.errors + "."; }
-      catch (e) { msg.textContent = e.message; }
-    }, "btn alt small")]), msg);
-
-  body.append(el("h2", { style: "margin-bottom:12px", text: "Refund requests" }));
-  if (!asks.length) body.append(el("p", { class: "empty", text: "No refund requests waiting." }));
-  else body.append(el("ul", { class: "list" }, asks.map((r) => el("li", {}, [el("span", { class: "who", text: r.homeName + " with " + r.proName }), el("div", {}, [pill("Not satisfied", true), pill(r.kind)]),
-    el("span", { class: "meta", text: "Both joined. Call length " + dur(r.callSecs) + ". " + (r.video ? "Video connected." : "Video did not connect.") }), r.reason ? el("span", { class: "meta", text: "Homeowner's reason: " + r.reason }) : null,
-    el("div", { class: "row" }, [btn("Approve refund of $" + PRICE, async () => { if (await act("owner_refund", { p_id: r.id, p_approve: true }, msg)) settleSoon(); }, "btn small"), btn("Deny and pay " + r.proName, async () => { if (await act("owner_refund", { p_id: r.id, p_approve: false }, msg)) settleSoon(); }, "btn alt small")])]))));
-
-  body.append(el("h2", { style: "margin-bottom:12px", text: "People" }));
-  body.append(el("ul", { class: "list" }, people.slice().reverse().map((u) => el("li", {}, [el("span", { class: "who", text: u.name }),
-    el("div", {}, [pill(u.role === "pro" ? "Tradesperson" : "Homeowner"), u.trade ? pill(u.trade) : null, u.status ? pill(u.status) : null, u.role === "pro" ? pill(u.verified ? "Verified by Stripe" : "Not verified yet", !!u.verified) : null]),
-    el("span", { class: "meta", text: [u.email, u.phone, u.years ? u.years + " years" : "", u.cred, u.area, "joined " + u.joined].filter(Boolean).join(" \u00b7 ") })]))));
-
-  body.append(el("h2", { style: "margin-bottom:12px", text: "All bookings" }));
-  if (!all.length) body.append(el("p", { class: "empty", text: "No bookings yet." }));
-  else body.append(el("ul", { class: "list" }, all.slice().reverse().map((r) => el("li", {}, [el("span", { class: "who", text: r.homeName + " with " + r.proName }), el("div", {}, [statusPill(r), pill(r.kind), pill(r.trade)]),
-    el("span", { class: "meta", text: fmtSlot(r.slot) + " \u00b7 " + r.homeContact }), r.what && r.what.trim() ? el("span", { class: "meta", text: r.what.trim() }) : null,
-    r.callSecs ? el("span", { class: "meta", text: "Call length " + dur(r.callSecs) + (r.video ? " \u00b7 video connected" : " \u00b7 video did not connect") + (r.status === "Completed" && !r.denied ? " \u00b7 " + r.proName + " earns $" + PAYOUT + (r.auto ? " after 24 hours with no answer" : "") : "") }) : null,
-    r.status === "Refunded" ? el("span", { class: "meta", text: r.why === "pro-noshow" ? "Refunded automatically: the tradesperson did not join" : "Refund approved by you: homeowner not satisfied" }) : null,
-    r.why === "home-noshow" ? el("span", { class: "meta", text: "Homeowner did not join. Not refunded, " + r.proName + " earns $" + PAYOUT }) : null,
-    r.denied ? el("span", { class: "meta", text: "Refund request denied by you" }) : null,
-    el("span", { class: "meta", text: "Money: " + (!r.paid ? "not paid yet" : r.refundSent ? "paid, then refunded on Stripe" : r.payout ? "paid, $" + PAYOUT + " sent to " + r.proName + ", Tradio keeps $" + KEEP : "paid, held by Tradio") }),
-    r.settleError ? el("span", { class: "meta", text: "Payment note: " + r.settleError }) : null,
-    r.rating ? el("span", { class: "meta", text: "Review: " + starText(r.rating) + (r.review ? " " + r.review : "") }) : null,
-    r.quote ? el("span", { class: "meta", text: "Quote " + money(r.quote.amount) + ", " + r.quote.state.toLowerCase() }) : r.quoteAsked ? el("span", { class: "meta", text: "Homeowner asked for a quote" }) : null]))));
-
-  const jobs = all.filter((r) => r.quote && r.quote.state === "Accepted");
-  body.append(el("h2", { style: "margin-bottom:12px", text: "Jobs hired through Tradio" }),
-    el("p", { class: "empty", text: jobs.length ? jobs.length + (jobs.length === 1 ? " accepted quote" : " accepted quotes") + " worth " + money(jobs.reduce((t, r) => t + Number(r.quote.amount), 0)) + ". Your fee on hired jobs has not been set yet." : "No accepted quotes yet. Your fee on hired jobs has not been set yet." }));
 }
 
 /* ---------- brand colors ---------- */
